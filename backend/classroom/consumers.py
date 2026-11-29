@@ -31,6 +31,10 @@ from .protocol import (
     CLOSE_UNAUTHORIZED,
     ERROR_MESSAGES,
     HELLO_TIMEOUT_SECONDS,
+    HELP_CALL_BURST,
+    HELP_CALL_BURST_SECONDS,
+    RECHECK_BURST,
+    RECHECK_BURST_SECONDS,
     ClientRole,
     ErrorCode,
 )
@@ -73,6 +77,10 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         self._last_sent_view = ""
         self._watch_group: int | None = None
         self._chat_bucket = TokenBucket(CHAT_BURST, CHAT_BURST_SECONDS, time.monotonic)
+        # 先生をよぶ rings on the teacher's screen: a child tapping it repeatedly must not
+        # turn into a stream of alerts.
+        self._call_bucket = TokenBucket(HELP_CALL_BURST, HELP_CALL_BURST_SECONDS, time.monotonic)
+        self._recheck_bucket = TokenBucket(RECHECK_BURST, RECHECK_BURST_SECONDS, time.monotonic)
         self._flush_task: asyncio.Task[None] | None = None
         self._bucket = TokenBucket(WS_MESSAGES_PER_SECOND, 1.0, time.monotonic)
         await self.accept()
@@ -132,6 +140,7 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         if room is None:
             await self._terminal({"type": "room_closed"})
             return
+        rev_before = room.rev
         try:
             scope = await handler(room, content)
         except DomainError as exc:
@@ -148,7 +157,10 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             await self._send_state(room)
         if req_id is not None:
             await self.send_json({"type": "ack", "reqId": req_id})
-        if scope != NO_BROADCAST:
+        # Nothing changed (e.g. a repeated answer, cancelling a call that is not open):
+        # nobody else needs a push. Without this, a client could make the server rebuild
+        # every view in the room ~20 times a second for free.
+        if scope != NO_BROADCAST and room.rev != rev_before:
             self._broadcast(scope)
 
     def store_has_room(self) -> bool:
@@ -176,12 +188,17 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
                 "host.timer_start": self._host_timer_start,
                 "host.timer_extend": self._host_timer_extend,
                 "host.timer_stop": self._host_timer_stop,
+                "host.set_recheck": self._host_set_recheck,
+                "host.set_avoid_repeat": self._host_set_avoid_repeat,
+                "host.help_resolve": self._host_help_resolve,
             }
         return {
             "student.answer": self._student_answer,
             "student.group_done": self._student_group_done,
             "student.rename": self._student_rename,
             "student.chat_send": self._student_chat_send,
+            "student.recheck": self._student_recheck,
+            "student.help_call": self._student_help_call,
         }
 
     # -------------------------------------------------------------------- hello
@@ -258,6 +275,12 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             room.start(content.get("title"), content.get("planItemId"))
 
     async def _host_match(self, room: Room, content: Payload) -> None:
+        # Per room (not per tab): with 同じペアをさける a matching tries many shuffles.
+        if not room.match_bucket.allow():
+            raise DomainError(
+                ErrorCode.RATE_LIMITED,
+                "組み直しが続いています。少し待ってからもう一度お試しください。",
+            )
         async with room.lock:
             room.match()
 
@@ -356,6 +379,27 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         async with room.lock:
             room.stop_timer()
 
+    async def _host_set_recheck(self, room: Room, content: Payload) -> None:
+        enabled = content.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        async with room.lock:
+            room.set_recheck(enabled)
+
+    async def _host_set_avoid_repeat(self, room: Room, content: Payload) -> Scope:
+        enabled = content.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        async with room.lock:
+            room.set_avoid_repeat(enabled)
+        return frozenset()  # applies at the next matching; students' views are unchanged
+
+    # Calls are a queue: one call changing moves every other calling group's place, so
+    # everyone is considered (only connections whose own view changed get a push).
+    async def _host_help_resolve(self, room: Room, content: Payload) -> None:
+        async with room.lock:
+            room.resolve_help(content.get("groupNo"))
+
     def _take_chat_token(self) -> None:
         if not self._chat_bucket.allow():
             raise DomainError(
@@ -380,14 +424,35 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
     # avoids rebuilding ~50 views for every chat message.
     async def _student_group_done(self, room: Room, content: Payload) -> Scope:
         async with room.lock:
+            was_calling = room.help_order()
             room.group_done(self._my_id())
-        return room.mates_of(self._my_id())
+            queue_moved = room.help_order() != was_calling
+        return None if queue_moved else room.mates_of(self._my_id())
 
     async def _student_chat_send(self, room: Room, content: Payload) -> Scope:
         self._take_chat_token()
         async with room.lock:
             room.student_chat(self._my_id(), content.get("text"))
         return room.mates_of(self._my_id())
+
+    async def _student_recheck(self, room: Room, content: Payload) -> Scope:
+        choice = parse_choice(content.get("choice"))
+        if choice is None:
+            raise DomainError(ErrorCode.INVALID_INPUT, "選択肢が正しくありません。")
+        if not self._recheck_bucket.allow():
+            raise DomainError(ErrorCode.RATE_LIMITED, "少し待ってからもう一度えらんでね。")
+        async with room.lock:
+            room.recheck(self._my_id(), choice)
+        return frozenset((self._my_id(),))  # partners never see each other's answers
+
+    async def _student_help_call(self, room: Room, content: Payload) -> None:
+        active = content.get("active")
+        if not isinstance(active, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        if active and not self._call_bucket.allow():
+            raise DomainError(ErrorCode.RATE_LIMITED, "先生をよぶのは少し待ってからにしてね。")
+        async with room.lock:
+            room.call_teacher(self._my_id(), active)
 
     async def _student_rename(self, room: Room, content: Payload) -> None:
         async with room.lock:

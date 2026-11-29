@@ -51,13 +51,55 @@ export const MARK_HEX: Record<MarkColor, { bg: string; fg: string }> = {
 };
 
 /** Static class names (Tailwind needs them spelled out). */
-export const MARK_CLASSES: Record<MarkColor, { bg: string; text: string; ring: string }> = {
-  red: { bg: 'bg-mark-red', text: 'text-white', ring: 'ring-mark-red' },
-  blue: { bg: 'bg-mark-blue', text: 'text-white', ring: 'ring-mark-blue' },
-  green: { bg: 'bg-mark-green', text: 'text-white', ring: 'ring-mark-green' },
-  yellow: { bg: 'bg-mark-yellow', text: 'text-mark-ink-dark', ring: 'ring-mark-yellow' },
-  purple: { bg: 'bg-mark-purple', text: 'text-white', ring: 'ring-mark-purple' },
-  orange: { bg: 'bg-mark-orange', text: 'text-white', ring: 'ring-mark-orange' },
-  pink: { bg: 'bg-mark-pink', text: 'text-white', ring: 'ring-mark-pink' },
-  brown: { bg: 'bg-mark-brown', text: 'text-white', ring: 'ring-mark-brown' },
+/**
+ * `onWhite`: the mark's color as text on a white surface (e.g. the 見つけた！ button on the
+ * full-screen mark). Fixed colors, independent of light/dark theme, so it always reads.
+ */
+export const MARK_CLASSES: Record<
+  MarkColor,
+  { bg: string; text: string; ring: string; onWhite: string }
+> = {
+  red: { bg: 'bg-mark-red', text: 'text-white', ring: 'ring-mark-red', onWhite: 'text-mark-red' },
+  blue: {
+    bg: 'bg-mark-blue',
+    text: 'text-white',
+    ring: 'ring-mark-blue',
+    onWhite: 'text-mark-blue',
+  },
+  green: {
+    bg: 'bg-mark-green',
+    text: 'text-white',
+    ring: 'ring-mark-green',
+    onWhite: 'text-mark-green',
+  },
+  yellow: {
+    bg: 'bg-mark-yellow',
+    text: 'text-mark-ink-dark',
+    ring: 'ring-mark-yellow',
+    onWhite: 'text-mark-ink-dark',
+  },
+  purple: {
+    bg: 'bg-mark-purple',
+    text: 'text-white',
+    ring: 'ring-mark-purple',
+    onWhite: 'text-mark-purple',
+  },
+  orange: {
+    bg: 'bg-mark-orange',
+    text: 'text-white',
+    ring: 'ring-mark-orange',
+    onWhite: 'text-mark-orange',
+  },
+  pink: {
+    bg: 'bg-mark-pink',
+    text: 'text-white',
+    ring: 'ring-mark-pink',
+    onWhite: 'text-mark-pink',
+  },
+  brown: {
+    bg: 'bg-mark-brown',
+    text: 'text-white',
+    ring: 'ring-mark-brown',
+    onWhite: 'text-mark-brown',
+  },
 };

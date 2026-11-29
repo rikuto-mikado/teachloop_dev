@@ -9,7 +9,9 @@ import { ChatMonitor } from './ChatMonitor';
 import { QrModal } from '@/components/QrModal';
 import { useFeedback, type ConfirmOptions } from '@/components/ui/feedback-context';
 import { useRoomSocket } from '@/hooks/useRoomSocket';
+import { cn } from '@/lib/cn';
 import { inviteUrl } from '@/lib/config';
+import { useServerNow } from '@/lib/countdown';
 import { RequestError } from '@/lib/socket';
 import { storage } from '@/lib/storage';
 import type { HostAction, TeacherView } from '@/types/protocol';
@@ -18,18 +20,22 @@ import { DEMO_PLAN } from '../demo/demoScript';
 import { ControlBar } from './ControlBar';
 import { hostCopy } from './copy';
 import { GroupsGrid } from './GroupsGrid';
+import { HelpCalls } from './HelpCalls';
 import { HostHeader } from './HostHeader';
 import { HostTerminal } from './HostPage';
 import { LiveStats } from './LiveStats';
+import { groupCardId, openCalls } from './logic';
 import { LessonSettings } from './LessonSettings';
 import { LobbyPanel } from './LobbyPanel';
 import { ParticipantsModal } from './ParticipantsModal';
 import { PlanEditor } from './PlanEditor';
 import { PrivacyContext } from './privacy-context';
 import { SessionSummary } from './SessionSummary';
+import { StatsCompact } from './StatsCompact';
 import { TimerControl } from './TimerControl';
 
-export type BusyKey = HostAction['type'] | `remove:${string}` | `chat_delete:${number}` | null;
+export type BusyKey =
+  HostAction['type'] | `remove:${string}` | `chat_delete:${number}` | `help:${number}` | null;
 
 export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostToken: string }) {
   const navigate = useNavigate();
@@ -71,20 +77,26 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
         { type: 'host.set_plan', items },
         { type: 'host.set_chat', enabled: true },
         { type: 'host.set_timer', autoStart: true, seconds: 120 },
+        { type: 'host.set_recheck', enabled: true },
+        { type: 'host.set_avoid_repeat', enabled: true },
       ] as const) {
         await request(action).catch(() => undefined);
       }
     })();
   }, [demo, live, roomCode, request]);
 
+  // 先生をよぶ: open calls, oldest first.
+  const calls = useMemo(() => (view?.status === 'MATCHED' ? openCalls(view.groups) : []), [view]);
+  const serverNow = useServerNow(calls.length > 0, clockOffset);
+
   useEffect(() => {
     document.title = view
-      ? `${hostCopy.headerTitle(view.status, view.title)} — TeachLoop`
+      ? `${calls.length > 0 ? hostCopy.helpCalls.documentTitle : ''}${hostCopy.headerTitle(view.status, view.title)} — TeachLoop`
       : 'TeachLoop';
     return () => {
       document.title = 'TeachLoop — 理解度チェック＆教え合い';
     };
-  }, [view]);
+  }, [view, calls.length]);
 
   /** Run a host action: optional confirmation, one at a time, errors as toasts. */
   const act = useCallback(
@@ -172,6 +184,42 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
     if (!ok) setClosing(false);
   };
 
+  const toggleRecheck = (enabled: boolean) =>
+    void act(
+      { type: 'host.set_recheck', enabled },
+      { success: enabled ? hostCopy.recheck.on : hostCopy.recheck.off },
+    );
+  const toggleAvoidRepeat = (enabled: boolean) =>
+    void act(
+      { type: 'host.set_avoid_repeat', enabled },
+      {
+        success:
+          view?.status === 'MATCHED'
+            ? hostCopy.avoidRepeat.applyOnRematch
+            : enabled
+              ? hostCopy.avoidRepeat.on
+              : hostCopy.avoidRepeat.off,
+      },
+    );
+  const resolveHelp = (groupNo: number) =>
+    void act({ type: 'host.help_resolve', groupNo }, { key: `help:${groupNo}` });
+  const busyHelpGroup = busy?.startsWith('help:') ? Number(busy.slice(5)) : null;
+
+  /** Scroll to a group's card and flash it once (from the call bar). */
+  const jumpToGroup = (groupNo: number) => {
+    const card = document.getElementById(groupCardId(groupNo));
+    if (!card) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    card.focus({ preventScroll: true });
+    card.classList.remove('animate-card-flash');
+    card.getBoundingClientRect(); // force a reflow: restarts the animation on a second tap
+    card.classList.add('animate-card-flash');
+    card.addEventListener('animationend', () => card.classList.remove('animate-card-flash'), {
+      once: true,
+    });
+  };
+
   const groupSize = (size: number | null) =>
     void act(
       { type: 'host.set_group_size', size },
@@ -198,9 +246,10 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
             groupsKey,
             doneCount: view.doneGroups,
             lastOtherMessage: -1,
+            latestCall: calls.reduce((max, g) => Math.max(max, g.helpCalledAt ?? 0), 0),
           }
         : null,
-    [view, groupsKey],
+    [view, groupsKey, calls],
   );
   useLessonSounds(moment);
 
@@ -231,7 +280,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   return (
     <PrivacyContext.Provider value={privacy}>
       <ConnectionBanner state={connection} hasData={view !== null} />
-      <div className="min-h-dvh pb-16">
+      <div className="flex min-h-dvh flex-col pb-6">
         <HostHeader
           roomCode={roomCode}
           view={view}
@@ -253,7 +302,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
           onCloseRoom={() => void closeRoom()}
         />
 
-        <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-4 pt-4 sm:gap-5 sm:pt-5 lg:px-8">
+        <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 pt-4 sm:gap-5 sm:pt-5 lg:px-8">
           {demo ? (
             <div className="flex items-center gap-3 rounded-xl bg-brand-soft/80 py-2.5 pr-2.5 pl-3.5 ring-1 ring-brand/20 ring-inset sm:py-3 sm:pr-3 sm:pl-5 print:hidden">
               <Glyph name="sparkle" className="size-5 text-brand sm:size-6" />
@@ -276,55 +325,77 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
             <ConsoleSkeleton />
           ) : (
             <>
-              <div className="print:hidden">
-                <ControlBar
-                  view={view}
-                  busy={busy}
-                  offline={offline}
-                  act={act}
-                  onOpenPlan={() => {
-                    if (!demo) setPlanOpen(true);
-                  }}
-                  locked={demo}
-                />
-              </div>
               {view.status === 'WAITING' ? (
-                <LobbyPanel
-                  view={view}
-                  url={url}
-                  onShowQr={() => setQrOpen(true)}
-                  onShowParticipants={() => setParticipantsOpen(true)}
-                  settings={
-                    <LessonSettings
+                // Lobby: the control bar and the waiting room on the left, 授業の設定 as a
+                // sidebar on the right, all on one screen (no scrolling on a 1366×768 laptop).
+                <div className="grid gap-4 sm:gap-5 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] lg:grid-rows-[auto_minmax(0,1fr)]">
+                  <div className="min-w-0 lg:col-start-1 lg:row-start-1 print:hidden">
+                    <ControlBar
                       view={view}
                       busy={busy}
                       offline={offline}
-                      onToggleChat={toggleChat}
-                      onTimerSettings={timerSettings}
-                      onGroupSize={groupSize}
-                      onToggleSound={toggleSound}
+                      act={act}
                       onOpenPlan={() => {
                         if (!demo) setPlanOpen(true);
                       }}
-                      planLocked={demo}
+                      locked={demo}
                     />
-                  }
-                />
-              ) : null}
-              {view.status === 'ANSWERING' || view.status === 'MATCHED' ? (
-                <LiveStats view={view} />
-              ) : null}
-              {view.status === 'MATCHED' && view.groups.length > 0 ? (
-                <GroupsGrid
-                  view={view}
-                  onOpenChat={setChatGroupNo}
-                  onToggleChat={toggleChat}
-                  chatBusy={busy === 'host.set_chat'}
-                  offline={offline}
-                  onGroupSize={groupSize}
-                  groupSizeBusy={busy === 'host.set_group_size'}
-                  timer={
+                  </div>
+                  <LobbyPanel
+                    // h-0 + min-h-full: the card takes exactly the row's height and never
+                    // grows it, however many students join (the seats scroll inside).
+                    className="lg:col-start-1 lg:row-start-2 lg:h-0 lg:min-h-full"
+                    view={view}
+                    url={url}
+                    onShowQr={() => setQrOpen(true)}
+                    onShowParticipants={() => setParticipantsOpen(true)}
+                  />
+                  <LessonSettings
+                    className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+                    view={view}
+                    busy={busy}
+                    offline={offline}
+                    onToggleChat={toggleChat}
+                    onTimerSettings={timerSettings}
+                    onGroupSize={groupSize}
+                    onToggleSound={toggleSound}
+                    onToggleRecheck={toggleRecheck}
+                    onToggleAvoidRepeat={toggleAvoidRepeat}
+                    onOpenPlan={() => {
+                      if (!demo) setPlanOpen(true);
+                    }}
+                    planLocked={demo}
+                  />
+                </div>
+              ) : view.status === 'MATCHED' ? (
+                // In class: the groups fill the screen (scrolling inside their own frame), the
+                // sidebar holds what the teacher reacts to — calls, the timer, the answers.
+                <div className="grid gap-4 sm:gap-5 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[auto_minmax(0,1fr)]">
+                  <div className="min-w-0 lg:col-start-1 lg:row-start-1 print:hidden">
+                    <ControlBar
+                      view={view}
+                      busy={busy}
+                      offline={offline}
+                      act={act}
+                      onOpenPlan={() => {
+                        if (!demo) setPlanOpen(true);
+                      }}
+                      locked={demo}
+                    />
+                  </div>
+                  <aside className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3">
+                    <HelpCalls
+                      // Phones: only when someone calls. Wide: always (nothing jumps).
+                      className={cn('lg:min-h-28 lg:flex-1', calls.length === 0 && 'max-lg:hidden')}
+                      calls={calls}
+                      serverNow={serverNow}
+                      busyGroup={busyHelpGroup}
+                      offline={offline}
+                      onResolve={resolveHelp}
+                      onJump={jumpToGroup}
+                    />
                     <TimerControl
+                      layout="panel"
                       view={view}
                       clockOffset={clockOffset}
                       busy={busy}
@@ -336,11 +407,49 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                       }
                       onSettings={timerSettings}
                     />
-                  }
-                />
-              ) : null}
+                    <StatsCompact view={view} className="shrink-0" />
+                  </aside>
+                  {view.groups.length > 0 ? (
+                    <GroupsGrid
+                      className="lg:col-start-1 lg:row-start-2 lg:h-0 lg:min-h-full"
+                      view={view}
+                      onOpenChat={setChatGroupNo}
+                      onToggleChat={toggleChat}
+                      chatBusy={busy === 'host.set_chat'}
+                      offline={offline}
+                      onGroupSize={groupSize}
+                      groupSizeBusy={busy === 'host.set_group_size'}
+                      onToggleAvoidRepeat={toggleAvoidRepeat}
+                      avoidRepeatBusy={busy === 'host.set_avoid_repeat'}
+                      serverNow={serverNow}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <>
+                  <div className="print:hidden">
+                    <ControlBar
+                      view={view}
+                      busy={busy}
+                      offline={offline}
+                      act={act}
+                      onOpenPlan={() => {
+                        if (!demo) setPlanOpen(true);
+                      }}
+                      locked={demo}
+                    />
+                  </div>
+                  {view.status === 'ANSWERING' ? (
+                    <LiveStats view={view} className="lg:min-h-[16rem] lg:flex-1 lg:basis-0" />
+                  ) : null}
+                </>
+              )}
               {view.status === 'ENDED' && view.summary ? (
-                <SessionSummary summary={view.summary} roomCode={roomCode} />
+                <SessionSummary
+                  summary={view.summary}
+                  roomCode={roomCode}
+                  recheckEnabled={view.recheckEnabled}
+                />
               ) : null}
             </>
           )}

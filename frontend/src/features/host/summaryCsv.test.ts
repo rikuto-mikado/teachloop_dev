@@ -26,6 +26,9 @@ describe('summary CSV', () => {
             help: 1,
             groupCount: 1,
             doneCount: 1,
+            rechecked: 0,
+            couldImprove: 0,
+            improved: 0,
           },
           {
             round: 2,
@@ -36,12 +39,16 @@ describe('summary CSV', () => {
             help: 0,
             groupCount: 0,
             doneCount: 0,
+            rechecked: 0,
+            couldImprove: 0,
+            improved: 0,
           },
         ],
         students: [
-          { name: 'はな', choices: ['ok', 'unsure'] },
-          { name: 'そら', choices: ['help', null] },
+          { name: 'はな', choices: ['ok', 'unsure'], rechecks: [null, null] },
+          { name: 'そら', choices: ['help', null], rechecks: [null, null] },
         ],
+        openRecheck: null,
       },
       { roomCode: '048213', date: '2026-11-29' },
     );
@@ -53,5 +60,38 @@ describe('summary CSV', () => {
     expect(lines).toContain('"名前","一次関数","二次関数"');
     expect(lines).toContain('"はな","わかった","だいたいOK"');
     expect(lines).toContain('"そら","教えて","-"');
+  });
+
+  it('adds もう一回チェック columns only when it was used', () => {
+    const csv = summaryCsv(
+      {
+        totalJoined: 2,
+        roundCount: 1,
+        rounds: [
+          {
+            round: 1,
+            title: '一次関数',
+            answered: 2,
+            ok: 1,
+            unsure: 0,
+            help: 1,
+            groupCount: 1,
+            doneCount: 1,
+            rechecked: 2,
+            couldImprove: 1,
+            improved: 1,
+          },
+        ],
+        students: [
+          { name: 'はな', choices: ['ok'], rechecks: ['ok'] },
+          { name: 'そら', choices: ['help'], rechecks: ['ok'] },
+        ],
+        openRecheck: null,
+      },
+      { roomCode: '048213', date: '2026-11-29' },
+    );
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines).toContain('"一次関数","2","1","0","1","50%","1 / 1","2","1 / 1"');
+    expect(lines).toContain('"そら","教えて→わかった"');
   });
 });

@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 from .protocol import (
     MAX_PARTICIPANTS,
     ChatMessageView,
+    Choice,
+    FinalRecheck,
     GroupMemberView,
     GroupView,
     MatchInfo,
@@ -63,6 +65,7 @@ def record_view(room: Room, student_id: str) -> list[RecordRow]:
             groupType=r.group_type,
             role=r.role,
             partners=list(r.partners),
+            recheck=r.recheck,
         )
         for r in room.records.get(student_id, [])
     ]
@@ -90,7 +93,15 @@ def student_view(room: Room, student_id: str) -> StudentView:
                     if m.student_id != student_id
                 ],
                 chat=chat_view(mg, student_id) if room.chat_enabled and has_partner else None,
+                helpCalledAt=mg.help_called_at,
+                helpOrder=room.help_order().get(group_no),
             )
+
+    final = room.final_recheck_entry(student_id)
+    if room.status == Status.MATCHED:
+        my_recheck = answer.recheck if answer is not None else None
+    else:
+        my_recheck = final.recheck if final is not None else None
 
     return StudentView(
         roomCode=room.code,
@@ -100,15 +111,25 @@ def student_view(room: Room, student_id: str) -> StudentView:
         isLocked=room.is_locked,
         chatEnabled=room.chat_enabled,
         soundEnabled=room.sound_enabled,
+        recheckEnabled=room.recheck_enabled,
         isRegistered=participant is not None,
         myName=participant.name if participant is not None else "",
         totalJoined=room.total_joined,
         totalAnswered=room.total_answered,
         myAnswer=answer.choice if answer is not None else None,
+        myRecheck=my_recheck,
+        finalRecheck=(
+            FinalRecheck(title=final.title, choice=final.choice) if final is not None else None
+        ),
         matchInfo=match_info,
         timer=timer_view(room),
         record=record_view(room, student_id) if room.status == Status.ENDED else None,
     )
+
+
+def _recheck_of(room: Room, student_id: str) -> Choice | None:
+    answer = room.answers.get(student_id)
+    return answer.recheck if answer is not None else None
 
 
 def teacher_view(room: Room, watch_group: int | None = None) -> TeacherView:
@@ -127,8 +148,14 @@ def teacher_view(room: Room, watch_group: int | None = None) -> TeacherView:
                 groupNo=index + 1,
                 groupType=mg.group.type,
                 done=mg.done,
-                members=[GroupMemberView(name=m.name, role=m.role) for m in mg.group.members],
+                members=[
+                    GroupMemberView(
+                        name=m.name, role=m.role, recheck=_recheck_of(room, m.student_id)
+                    )
+                    for m in mg.group.members
+                ],
                 messageCount=mg.message_count,
+                helpCalledAt=mg.help_called_at,
             )
             for index, mg in enumerate(room.groups)
         ]
@@ -167,6 +194,8 @@ def teacher_view(room: Room, watch_group: int | None = None) -> TeacherView:
         summary=build_summary(room) if room.status == Status.ENDED else None,
         plan=[PlanItem(id=e.id, title=e.title, usedInRound=e.used_in_round) for e in room.plan],
         groupSize=room.group_size,
+        avoidRepeat=room.avoid_repeat,
+        recheckEnabled=room.recheck_enabled,
         soundEnabled=room.sound_enabled,
         timerSettings=TimerSettings(autoStart=room.timer_auto_start, seconds=room.timer_seconds),
         timer=timer_view(room),

@@ -1,5 +1,4 @@
 import { AnimatePresence, m } from 'motion/react';
-import type { ReactNode } from 'react';
 import { Glyph } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,31 +9,31 @@ import { formatRoomCode } from './logic';
 import { PrivateName } from './privacy';
 
 /**
- * The lobby: who is here, and how to get in — side by side with 授業の設定 on wide
- * screens, stacked compactly on a phone. The join instructions live inside the waiting
- * room card (one card instead of two).
+ * The waiting room: who is here, and how to get in (one card). On wide screens it sits
+ * under the control bar, beside 授業の設定, and fills the height left there; a long list
+ * of names scrolls inside the card so the page itself never has to.
  */
 export function LobbyPanel({
   view,
   url,
   onShowQr,
   onShowParticipants,
-  settings,
+  className,
 }: {
   view: TeacherView;
   url: string;
   onShowQr: () => void;
   onShowParticipants: () => void;
-  /** The 授業の設定 card. */
-  settings: ReactNode;
+  className?: string;
 }) {
   const c = hostCopy.lobby;
   const host = new URL(url).host;
   const empty = view.participants.length === 0;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <Card className="flex min-w-0 flex-col p-4 sm:p-6 lg:min-h-full">
+    <Card className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
+      {/* Header: who is here (left) and how to get in (right). */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
             <Glyph name="door" className="size-5" />
@@ -47,27 +46,28 @@ export function LobbyPanel({
             >
               {view.totalJoined}
             </span>
-            <span className="text-[13px] font-bold text-ink-2 sm:text-sm">{c.countSuffix}</span>
+            <span className="tnum text-[13px] font-bold text-ink-2 sm:text-sm">
+              {c.countOf(view.maxParticipants)}
+            </span>
           </h2>
-          {!empty ? (
-            <Button size="sm" variant="ghost" className="ml-auto" onClick={onShowParticipants}>
-              {c.manage}
-            </Button>
-          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0"
+            onClick={onShowParticipants}
+            disabled={empty}
+          >
+            {c.manage}
+          </Button>
         </div>
-
-        {/* How to join: code + QR, in one strip. */}
-        <div className="mt-4 flex flex-col gap-3 rounded-lg bg-surface-2/80 p-3 ring-1 ring-line ring-inset sm:flex-row sm:items-center sm:gap-4 sm:pl-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1 min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3">
-            <div className="shrink-0">
-              <span className="block text-[11px] font-bold text-muted">{c.howToJoin}</span>
-              <span className="tnum block text-3xl leading-tight font-extrabold tracking-[0.06em] text-ink">
-                {formatRoomCode(view.roomCode)}
-              </span>
-            </div>
-            <p className="min-w-0 text-[13px] leading-snug break-all text-muted min-[420px]:border-l min-[420px]:border-line min-[420px]:pl-3">
-              {c.joinVia(host)}
-            </p>
+        <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset sm:ml-auto sm:w-auto">
+          <div className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-[11px] font-bold text-muted">
+              {c.howToJoin}・{c.joinAt(host)}
+            </span>
+            <span className="tnum block text-2xl font-extrabold tracking-[0.06em] whitespace-nowrap text-ink">
+              {formatRoomCode(view.roomCode)}
+            </span>
           </div>
           <Button
             variant={empty ? 'primary' : 'secondary'}
@@ -78,24 +78,36 @@ export function LobbyPanel({
             {hostCopy.showQr}
           </Button>
         </div>
+      </div>
 
+      {/*
+        The seats: a frame of fixed size from the start, so the card never changes shape
+        as students arrive. Wide screens: it fills the height left beside 授業の設定 (room
+        for all 50 on a laptop); smaller screens: a fixed height that scrolls inside.
+      */}
+      <div className="relative mt-3 h-60 min-h-0 overflow-y-auto overscroll-contain rounded-lg bg-surface-2/50 p-2 ring-1 ring-line ring-inset lg:h-auto lg:flex-1">
         {empty ? (
-          <p className="mt-4 flex items-center gap-2 text-sm font-bold text-faint">
-            <Glyph name="hourglass" className="size-4" />
-            {c.emptyShort}
-          </p>
+          <div className="absolute inset-0 grid place-items-center p-4">
+            <p className="flex max-w-sm flex-col items-center gap-2 text-center text-sm font-bold text-faint">
+              <Glyph name="hourglass" className="size-6" />
+              {c.emptyShort}
+            </p>
+          </div>
         ) : (
-          <ul className="mt-4 flex flex-wrap gap-2" aria-label="入室している生徒">
+          <ul
+            className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1"
+            aria-label="入室している生徒"
+          >
             <AnimatePresence initial={false}>
               {view.participants.map((p) => (
                 <m.li
                   key={p.id}
-                  initial={{ opacity: 0, scale: 0.85, y: 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.85 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 32 }}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-2.5 text-[15px] font-bold ring-1 ring-inset',
+                    'flex h-7 min-w-0 items-center gap-1.5 rounded-md pr-2 pl-2 text-[13px] font-bold ring-1 ring-inset',
                     p.online
                       ? 'bg-surface text-ink shadow-soft ring-line'
                       : 'bg-surface-2 text-faint ring-line',
@@ -107,16 +119,13 @@ export function LobbyPanel({
                     aria-label={p.online ? 'オンライン' : 'オフライン'}
                     role="img"
                   />
-                  <PrivateName className="max-w-[14rem] truncate">{p.name}</PrivateName>
+                  <PrivateName className="min-w-0 truncate">{p.name}</PrivateName>
                 </m.li>
               ))}
             </AnimatePresence>
           </ul>
         )}
-        <p className="mt-auto pt-4 text-[13px] text-muted">{c.hint}</p>
-      </Card>
-
-      {settings}
-    </div>
+      </div>
+    </Card>
   );
 }

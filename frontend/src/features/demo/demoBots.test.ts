@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoStudentId, pickChoice } from './demoBots';
+import { demoStudentId, pickChoice, pickRecheck } from './demoBots';
 
 describe('demo bots', () => {
   it('use student ids the server accepts', () => {
@@ -14,6 +14,18 @@ describe('demo bots', () => {
     expect(share(0.1, 'help')).toBeGreaterThan(share(0.9, 'help'));
     // Every kind of answer appears at some skill level, so matching has something to do.
     expect(share(0.5, 'unsure')).toBeGreaterThan(0);
+  });
+
+  it('mostly understand better after teaching (もう一回チェック), never worse', () => {
+    const rolls = Array.from({ length: 100 }, (_, i) => i / 100);
+    const rank = { help: 0, unsure: 1, ok: 2 } as const;
+    for (const first of ['ok', 'unsure', 'help'] as const) {
+      for (const skill of [0.1, 0.5, 0.9]) {
+        const after = rolls.map((r) => pickRecheck(first, skill, r));
+        expect(after.every((a) => rank[a] >= rank[first])).toBe(true);
+        if (first !== 'ok') expect(after.filter((a) => a !== first).length).toBeGreaterThan(50);
+      }
+    }
   });
 });
 

@@ -82,6 +82,11 @@ export const hostCopy = {
       title: 'ペア・グループを組み直しますか？（教え合い完了の記録もリセットされます）',
       confirmLabel: '組み直す',
     },
+    rematchWithRecheck: {
+      title: 'ペア・グループを組み直しますか？（教え合い完了の記録もリセットされます）',
+      description: '「もう一回チェック」の回答もリセットされます。',
+      confirmLabel: '組み直す',
+    },
     end: {
       title: '今日の授業を終了しますか？',
       description: '現在の問題の結果は「今日の授業のまとめ」に記録されます。',
@@ -110,6 +115,8 @@ export const hostCopy = {
   lobby: {
     title: '待機室',
     countSuffix: '人が入室中',
+    countOf: (max: number) => `/ ${max}人が入室中`,
+    joinAt: (host: string) => `${host}/join`,
     empty: 'まだ誰も入室していません',
     hint: '生徒にURLかQRコードで入室してもらい、そろったら「授業スタート」を押してください。',
     howToJoin: '参加方法',
@@ -136,6 +143,7 @@ export const hostCopy = {
     boxHelp: (n: number) => `教えてほしい：${n}人`,
     boxNone: (n: number) => `考え中・未回答：${n}人`,
     none: 'なし',
+    noneShort: '考え中・未回答',
   },
 
   groups: {
@@ -165,6 +173,20 @@ export const hostCopy = {
     print: '印刷・PDFで保存',
     downloaded: 'まとめをダウンロードしました',
     printTitle: (date: string) => `TeachLoop 授業のまとめ（${date}）`,
+    recheckKpi: '理解が深まった',
+    recheckKpiValue: (improved: number, could: number) => `${improved} / ${could}人`,
+    recheckNote:
+      '「理解が深まった」は、もう一回チェックに答えた生徒のうち、最初に「わかった」以外をえらんだ人の中で、教え合いのあとに理解度が上がった人数です。',
+    recheckColumn: '教え合いのあと',
+    recheckCellAria: (improved: number, could: number, answered: number) =>
+      `${answered}人がもう一回チェックに答え、最初に「わかった」以外だった${could}人のうち${improved}人の理解度が上がりました`,
+    recheckCellSub: (answered: number) => `チェック ${answered}人`,
+    recheckArrowNote: '矢印の先は、教え合いのあとの「もう一回チェック」の答えです。',
+    recheckLabel: { ok: 'わかった', unsure: 'だいたい', help: 'まだ' },
+    openRecheck: (title: string, answered: number, asked: number) =>
+      `最後の問題「${title}」のもう一回チェックを受付中：${answered} / ${asked}人`,
+    openRecheckSub:
+      '授業が終わったあとも、生徒は自分の画面で答えられます。まとめは自動で更新されます。',
   },
 
   plan: {
@@ -222,6 +244,14 @@ export const hostCopy = {
     ariaRemaining: (clock: string) => `残り時間 ${clock}`,
   },
 
+  groupOptions: {
+    title: 'グループの設定',
+    summary: (size: string, chat: boolean) => `${size}・チャット${chat ? 'オン' : 'オフ'}`,
+    sizeNote: '「組み直す」で反映されます',
+    avoidNote: '「組み直す」で反映されます',
+    chatNote: 'グループのメンバーどうしで話せます',
+  },
+
   groupSize: {
     label: 'グループの人数',
     description:
@@ -240,17 +270,67 @@ export const hostCopy = {
   settings: {
     title: '授業の設定',
     more: 'くわしい説明',
-    chatOn: '教え合いのあいだ、グループで話せます',
+    chatOn: '教え合いのあいだ、グループで話せる',
     chatOff: '使わない',
     timerOn: (d: string) => `マッチングで自動スタート・${d}`,
-    timerOff: '自動では始めない（授業中に手動で開始できます）',
-    sizeAuto: 'おまかせ（2〜3人のペア・小グループ）',
+    timerOnShort: 'マッチングで自動開始',
+    timerOff: '手動で開始（自動では始めない）',
+    sizeAuto: '2〜3人のペア・小グループ',
     sizeFixed: (n: number) => `${n}人ずつのグループ`,
+    recheckOn: '教え合いのあとに、もう一度聞く',
+    recheckOff: '使わない',
+    avoidRepeatOn: '前に組んだ相手と、なるべく別にする',
+    avoidRepeatOff: '使わない（毎回ランダム）',
     soundOn: '生徒のスマホで鳴らす',
     soundOff: '鳴らさない',
     planNext: (title: string) => `次：${title}`,
     planEmpty: '授業の前にまとめて入れておけます',
     planDone: 'すべて出題済み',
+  },
+
+  recheck: {
+    label: 'もう一回チェック',
+    description:
+      '「教え合い完了」を押したグループに「教え合いのあと、どうなった？」ともう一度聞きます。教わった生徒の理解がどう変わったかが、グループ一覧と授業のまとめに表示されます。授業に合わないときはオフのままで大丈夫です。',
+    on: 'もう一回チェックをオンにしました',
+    off: 'もう一回チェックをオフにしました',
+    progress: (answered: number, asked: number) => `もう一回チェック：${answered} / ${asked}人`,
+    progressAria: (answered: number, asked: number) =>
+      `教え合いが終わった${asked}人のうち、${answered}人がもう一回チェックに答えました`,
+    member: (label: string) => `もう一回チェック：${label}`,
+    pending: 'まだ答えていません',
+    labels: { ok: 'わかった！', unsure: 'だいたいOK', help: 'まだむずかしい' },
+  },
+
+  avoidRepeat: {
+    label: '同じペアをさける',
+    short: '同じペアをさける',
+    description:
+      'これまでの問題で組んだ相手とは、なるべく別の人と組むようにします。教える・教わるの決め方やグループの人数は変わりません。人数が少ないときは、同じ相手になることもあります。',
+    on: '「同じペアをさける」をオンにしました',
+    off: '「同じペアをさける」をオフにしました',
+    applyOnRematch: '「同じペアをさける」を変更しました。「組み直す」で反映されます',
+  },
+
+  helpCalls: {
+    title: '先生をよんでいます',
+    count: (n: number) => (n === 1 ? '1グループ' : `${n}グループ・よばれた順`),
+    resolve: '対応した',
+    resolveAria: (label: string) => `${label}の呼び出しを対応済みにする`,
+    jump: (label: string) => `${label}のカードを表示`,
+    badge: '先生をよんでいます',
+    nextTag: 'つぎはここ',
+    queueTitle: '先生をよぶ',
+    orderHint: 'よばれた順に回りましょう',
+    idleHint: 'よばれた順にここに並びます',
+    countUnit: '件',
+    countAria: (n: number) => `呼び出し ${n}件`,
+    empty: '呼び出しはありません',
+    emptySub: '生徒が「先生をよぶ」を押すと、よばれた順にここに並びます。',
+    order: (n: number) => `${n}番目`,
+    cardBadge: 'よんでいます',
+    waited: (ms: number) => (ms < 60_000 ? 'たった今' : `${Math.floor(ms / 60_000)}分待ち`),
+    documentTitle: '【よばれています】',
   },
 
   sound: {

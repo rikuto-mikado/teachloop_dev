@@ -4,9 +4,11 @@ import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { groupMark } from '@/lib/groupMark';
-import type { MatchInfo, TimerView } from '@/types/protocol';
+import type { Choice, MatchInfo, TimerView } from '@/types/protocol';
 import { studentCopy } from './copy';
 import { GroupChat } from './GroupChat';
+import { HelpCall } from './HelpCall';
+import { Recheck } from './Recheck';
 import { matchHeadline, matchTheme, partnerRoleLabel, type MatchTheme } from './logic';
 import { TeachTimer } from './TeachTimer';
 
@@ -26,9 +28,20 @@ export function MatchResult({
   timer,
   clockOffset,
   onFind,
+  recheck,
+  callSending,
+  onCall,
 }: {
   title: string;
   info: MatchInfo;
+  /** もう一回チェック (null = off for this room). Shown once the group is done. */
+  recheck: {
+    value: Choice | null;
+    sending: Choice | null;
+    onPick: (choice: Choice) => Promise<boolean>;
+  } | null;
+  callSending: boolean;
+  onCall: (active: boolean) => void;
   timer: TimerView | null;
   clockOffset: number;
   /** Open the full-screen group mark (only offered when there is someone to find). */
@@ -130,31 +143,53 @@ export function MatchResult({
         />
       ) : null}
 
-      <div className="mt-auto pt-6">
+      <div className="mt-auto flex flex-col gap-3 pt-6">
         {info.done ? (
-          <m.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="rounded-lg bg-ok-soft px-4 py-4 text-center font-extrabold text-ok-ink"
-            role="status"
-          >
-            <Glyph name="check" className="mr-1.5 size-5" />
-            {c.doneMessage}
-            <br />
-            <small className="text-sm font-bold opacity-85">{c.doneSub}</small>
-          </m.div>
+          <>
+            {recheck ? (
+              <Recheck
+                value={recheck.value}
+                sending={recheck.sending}
+                disabled={disabled}
+                onPick={recheck.onPick}
+              />
+            ) : null}
+            <m.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="rounded-lg bg-ok-soft px-4 py-4 text-center font-extrabold text-ok-ink"
+              role="status"
+            >
+              <Glyph name="check" className="mr-1.5 size-5" />
+              {c.doneMessage}
+              <br />
+              <small className="text-sm font-bold opacity-85">{c.doneSub}</small>
+            </m.div>
+          </>
         ) : (
-          <Button
-            variant="ok"
-            size="xl"
-            block
-            loading={sending}
-            disabled={disabled}
-            onClick={onDone}
-            icon={<Glyph name="highFive" className="size-7" />}
-          >
-            {c.done}
-          </Button>
+          <>
+            {/* The class-wide group is already with the teacher. */}
+            {info.groupType !== 'all_help' ? (
+              <HelpCall
+                calling={info.helpCalledAt !== null}
+                order={info.helpOrder}
+                sending={callSending}
+                disabled={disabled}
+                onCall={onCall}
+              />
+            ) : null}
+            <Button
+              variant="ok"
+              size="xl"
+              block
+              loading={sending}
+              disabled={disabled}
+              onClick={onDone}
+              icon={<Glyph name="highFive" className="size-7" />}
+            >
+              {c.done}
+            </Button>
+          </>
         )}
       </div>
     </div>

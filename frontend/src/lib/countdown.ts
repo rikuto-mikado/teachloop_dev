@@ -59,3 +59,22 @@ export function useCountdown(timer: TimerView | null, clockOffset: number): Coun
 
   return timer ? countdownAt(timer, now + clockOffset) : null;
 }
+
+/**
+ * Server time ("now" on the server clock), refreshed every `intervalMs` while `active`.
+ * For coarse displays such as "2分前"; not for second-accurate countdowns.
+ */
+export function useServerNow(active: boolean, clockOffset: number, intervalMs = 10_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0); // fresh as soon as it becomes active
+    const id = setInterval(tick, intervalMs);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [active, intervalMs]);
+  return now + clockOffset;
+}

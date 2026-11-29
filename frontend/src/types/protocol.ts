@@ -76,6 +76,10 @@ export interface MatchInfo {
   partners: Partner[];
   /** Group chat; null when chat is off or the student has no partner. */
   chat: ChatMessageView[] | null;
+  /** 先生をよぶ: when someone in this group called the teacher (epoch ms); null = no call. */
+  helpCalledAt: number | null;
+  /** Place in the teacher's queue (1 = the teacher comes here next); null = no call. */
+  helpOrder: number | null;
 }
 
 export interface TimerView {
@@ -107,6 +111,23 @@ export interface RecordRow {
   groupType: GroupType | null;
   role: Role | null;
   partners: string[];
+  /** もう一回チェック after teaching; null = not answered. */
+  recheck: Choice | null;
+}
+
+/** もう一回チェック for the last question, still open after the class ended. */
+export interface FinalRecheck {
+  title: string;
+  /** The student's first answer to that question. */
+  choice: Choice;
+}
+
+/** Teacher's view of the last question's もう一回チェック, still open after ENDED. */
+export interface OpenRecheck {
+  title: string;
+  /** Students who were in a group on the last question. */
+  asked: number;
+  answered: number;
 }
 
 export interface StudentView {
@@ -118,11 +139,17 @@ export interface StudentView {
   chatEnabled: boolean;
   /** The teacher allows sound effects on students' devices. */
   soundEnabled: boolean;
+  /** もう一回チェック is on for this room. */
+  recheckEnabled: boolean;
   isRegistered: boolean;
   myName: string;
   totalJoined: number;
   totalAnswered: number;
   myAnswer: Choice | null;
+  /** MATCHED: this round; ENDED: the last question (finalRecheck). */
+  myRecheck: Choice | null;
+  /** ENDED only: the last question's もう一回チェック can still be answered. */
+  finalRecheck: FinalRecheck | null;
   matchInfo: MatchInfo | null;
   /** Only while MATCHED. */
   timer: TimerView | null;
@@ -139,6 +166,8 @@ export interface ParticipantView {
 export interface GroupMemberView {
   name: string;
   role: Role;
+  /** もう一回チェック answer; null = not (yet) answered. */
+  recheck: Choice | null;
 }
 
 export interface GroupView {
@@ -147,6 +176,8 @@ export interface GroupView {
   done: boolean;
   members: GroupMemberView[];
   messageCount: number;
+  /** 先生をよぶ (epoch ms); null = no open call. */
+  helpCalledAt: number | null;
 }
 
 export interface RoundSummary {
@@ -158,12 +189,21 @@ export interface RoundSummary {
   help: number;
   groupCount: number;
   doneCount: number;
+  /**
+   * もう一回チェック: how many answered it, how many of them had not chosen "ok" first,
+   * and how many of those moved up (help → unsure/ok, unsure → ok).
+   */
+  rechecked: number;
+  couldImprove: number;
+  improved: number;
 }
 
 export interface StudentSummary {
   name: string;
   /** Aligned with SessionSummary.rounds. */
   choices: (Choice | null)[];
+  /** もう一回チェック, aligned with SessionSummary.rounds. */
+  rechecks: (Choice | null)[];
 }
 
 export interface SessionSummary {
@@ -171,6 +211,8 @@ export interface SessionSummary {
   roundCount: number;
   rounds: RoundSummary[];
   students: StudentSummary[];
+  /** The last question still collects もう一回チェック. */
+  openRecheck: OpenRecheck | null;
 }
 
 export interface WatchedChat {
@@ -200,6 +242,9 @@ export interface TeacherView {
   plan: PlanItem[];
   /** null = automatic (pairs / trios, the prototype's algorithm). */
   groupSize: number | null;
+  /** Prefer partners students have not worked with yet this session. */
+  avoidRepeat: boolean;
+  recheckEnabled: boolean;
   soundEnabled: boolean;
   timerSettings: TimerSettings;
   timer: TimerView | null;
@@ -252,13 +297,18 @@ export type HostAction =
   | { type: 'host.set_timer'; autoStart: boolean; seconds: number }
   | { type: 'host.timer_start'; seconds: number }
   | { type: 'host.timer_extend'; seconds: number }
-  | { type: 'host.timer_stop' };
+  | { type: 'host.timer_stop' }
+  | { type: 'host.set_recheck'; enabled: boolean }
+  | { type: 'host.set_avoid_repeat'; enabled: boolean }
+  | { type: 'host.help_resolve'; groupNo: number };
 
 export type StudentAction =
   | { type: 'student.answer'; choice: Choice }
   | { type: 'student.group_done' }
   | { type: 'student.rename'; name: string }
-  | { type: 'student.chat_send'; text: string };
+  | { type: 'student.chat_send'; text: string }
+  | { type: 'student.recheck'; choice: Choice }
+  | { type: 'student.help_call'; active: boolean };
 
 export type ClientAction = HostAction | StudentAction;
 

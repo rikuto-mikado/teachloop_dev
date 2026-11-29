@@ -51,6 +51,31 @@ export const studentCopy = {
     findOpen: '相手をさがす',
     findOpenSub: '目印を画面いっぱいに出して見せ合おう',
   },
+  // New (not in the prototype): 先生をよぶ, shared by the whole group.
+  call: {
+    button: '先生をよぶ',
+    buttonSub: 'こまったら、先生に来てもらおう',
+    calling: '先生をよんでいます',
+    callingSub: '先生が来るまで、みんなで考えてみよう',
+    orderSuffix: '番目',
+    orderAria: (n: number) => `先生が回る順番：${n}番目`,
+    next: '次に先生が来てくれるよ',
+    waiting: (ahead: number) => `前に${ahead}グループ待っているよ`,
+    cancel: '取り消す',
+    cancelAria: '先生をよぶのを取り消す',
+  },
+  // New: もう一回チェック (after the group finished teaching).
+  recheck: {
+    title: '教え合いのあと、どうなった？',
+    sub: '今の自分にいちばん近いものをえらんでね',
+    thanks: 'ありがとう！先生に伝えたよ',
+    yours: 'あなたの答え：',
+    change: '答えを変更する',
+    cancelChange: '変更しないでもどる',
+    groupLabel: '教え合いのあとの理解度',
+    finalEyebrow: '最後の問題',
+    finalSub: (title: string) => `「${title}」`,
+  },
   find: {
     title: (label: string) => `目印は「${label}」`,
     body: '同じ色・同じ文字の画面を見せ合って、相手を見つけよう！',
@@ -70,6 +95,7 @@ export const studentCopy = {
     roleDone: { teach: '教えた', learn: '教わった', share: '確認し合った' },
     classWide: 'みんなで先生と確認した',
     alone: 'ペアなし',
+    after: '教え合いのあと',
     save: '画像で保存',
     saveSub: '写真アプリに保存して、あとで見返せます',
     saving: '画像をつくっています…',
@@ -135,4 +161,11 @@ export const choiceCopy: Record<Choice, ChoiceCopy> = {
     sub: 'いっしょに考えたい',
     selected: '教えてほしい！',
   },
+};
+
+/** もう一回チェック: the same three characters, worded for "after teaching". */
+export const recheckCopy: Record<Choice, { label: string; sub: string }> = {
+  ok: { label: 'わかった！', sub: 'もう自分で解けそう' },
+  unsure: { label: 'だいたいOK', sub: 'もう少し練習したい' },
+  help: { label: 'まだむずかしい', sub: 'もう一度教えてほしい' },
 };

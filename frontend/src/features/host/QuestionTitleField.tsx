@@ -68,7 +68,7 @@ export function QuestionTitleField({
   const length = value.length;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col lg:max-w-xl">
+    <div className="flex min-w-0 flex-1 flex-col @3xl:max-w-xl">
       <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
         <label
           htmlFor={id}

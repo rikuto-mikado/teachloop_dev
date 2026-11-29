@@ -118,6 +118,9 @@ def test_full_lesson_flow_and_summary() -> None:
         "help": 0,
         "groupCount": 1,
         "doneCount": 1,
+        "rechecked": 0,
+        "couldImprove": 0,
+        "improved": 0,
     }
     assert second["groupCount"] == 0
     assert second["help"] == 1

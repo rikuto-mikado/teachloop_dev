@@ -11,7 +11,7 @@
  */
 
 export type Cue =
-  'tap' | 'select' | 'question' | 'match' | 'done' | 'timeUp' | 'message' | 'finish';
+  'tap' | 'select' | 'question' | 'match' | 'done' | 'timeUp' | 'message' | 'finish' | 'call';
 
 type Note = { f: number; at: number; dur: number; gain?: number };
 
@@ -59,6 +59,15 @@ const CUES: Record<Cue, { notes: Note[]; echo?: boolean; kind?: 'tick' | 'bell' 
       { f: 880, at: 0, dur: 0.45 },
       { f: 880, at: 0.42, dur: 0.45 },
       { f: 1175, at: 0.84, dur: 0.9 },
+    ],
+  },
+  // A group called the teacher (先生をよぶ, teacher's screen only): a soft two-tone
+  // door chime (B5 → G5), unlike every student-side cue so it stands out in a busy room.
+  call: {
+    echo: true,
+    notes: [
+      { f: 988, at: 0, dur: 0.55 },
+      { f: 784, at: 0.3, dur: 0.9 },
     ],
   },
   // A chat message arrived: a quiet bubble pop.

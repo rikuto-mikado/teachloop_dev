@@ -1,5 +1,6 @@
 import {
   TITLE_MAX_LEN,
+  type GroupView,
   type RoundSummary,
   type SessionSummary,
   type TeacherView,
@@ -95,4 +96,53 @@ export function cleanTitleInput(raw: string): string {
 
 export function formatRoomCode(code: string): string {
   return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+}
+
+/** Open 先生をよぶ calls, oldest first (the order the teacher should walk to them). */
+export function openCalls(groups: GroupView[]): GroupView[] {
+  return groups
+    .filter((g) => g.helpCalledAt !== null)
+    .sort((a, b) => (a.helpCalledAt ?? 0) - (b.helpCalledAt ?? 0));
+}
+
+export function groupLabel(group: Pick<GroupView, 'groupNo' | 'groupType'>): string {
+  return group.groupType === 'all_help'
+    ? hostCopy.groups.allHelp
+    : hostCopy.groups.group(group.groupNo);
+}
+
+/** DOM id of a group card (the call bar scrolls to it). */
+export const groupCardId = (groupNo: number) => `group-card-${groupNo}`;
+
+/** もう一回チェック while MATCHED: members of finished groups, and how many answered it. */
+export function recheckProgress(groups: GroupView[]): { asked: number; answered: number } {
+  let asked = 0;
+  let answered = 0;
+  for (const group of groups) {
+    if (!group.done) continue;
+    for (const member of group.members) {
+      asked += 1;
+      if (member.recheck !== null) answered += 1;
+    }
+  }
+  return { asked, answered };
+}
+
+export interface RecheckTotals {
+  /** Answers to もう一回チェック in the session. */
+  answered: number;
+  /** …of students whose first answer was not "ok". */
+  couldImprove: number;
+  /** …of those, how many moved up. */
+  improved: number;
+}
+
+export function recheckTotals(summary: SessionSummary): RecheckTotals {
+  const totals: RecheckTotals = { answered: 0, couldImprove: 0, improved: 0 };
+  for (const r of summary.rounds) {
+    totals.answered += r.rechecked;
+    totals.couldImprove += r.couldImprove;
+    totals.improved += r.improved;
+  }
+  return totals;
 }

@@ -11,6 +11,8 @@ export interface LessonMoment {
   doneCount: number;
   /** Newest chat message id written by someone else (0 = none). */
   lastOtherMessage: number;
+  /** Newest open 先生をよぶ call (epoch ms; 0 = none). Teacher's screen only. */
+  latestCall?: number;
 }
 
 /**
@@ -39,6 +41,8 @@ export function useLessonSounds(moment: LessonMoment | null): void {
       moment.groupsKey !== before.groupsKey
     )
       cue = 'match';
+    else if (moment.status === 'MATCHED' && (moment.latestCall ?? 0) > (before.latestCall ?? 0))
+      cue = 'call';
     else if (moment.status === 'MATCHED' && moment.doneCount > before.doneCount) cue = 'done';
     else if (moment.lastOtherMessage > before.lastOtherMessage && before.lastOtherMessage >= 0)
       cue = 'message';

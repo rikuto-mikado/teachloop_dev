@@ -20,7 +20,7 @@ const BOX = {
   none: 'bg-surface-2 ring-line',
 } as const;
 
-export function LiveStats({ view }: { view: TeacherView }) {
+export function LiveStats({ view, className }: { view: TeacherView; className?: string }) {
   const s = hostCopy.stats;
   const answered = view.totalAnswered;
   const segments = barSegments(view);
@@ -52,7 +52,9 @@ export function LiveStats({ view }: { view: TeacherView }) {
   ] as const;
 
   return (
-    <Card className="p-5 sm:p-6">
+    // Wide screens: fills the height left under the control bar; each list scrolls inside
+    // its own column, so the card keeps one shape however many answers come in.
+    <Card className={cn('flex flex-col p-5 sm:p-6', className)}>
       <p
         className="flex flex-wrap items-baseline gap-x-1 text-lg font-bold text-ink-2"
         aria-live="polite"
@@ -84,9 +86,12 @@ export function LiveStats({ view }: { view: TeacherView }) {
         ))}
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-4 xl:grid-rows-[minmax(0,1fr)]">
         {boxes.map((box) => (
-          <section key={box.key} className={cn('rounded-lg p-4 ring-1 ring-inset', BOX[box.key])}>
+          <section
+            key={box.key}
+            className={cn('flex min-h-0 flex-col rounded-lg p-4 ring-1 ring-inset', BOX[box.key])}
+          >
             <h3 className="tnum flex flex-wrap items-center gap-x-2 text-[15px] font-extrabold text-ink">
               {box.key === 'none' ? (
                 <Glyph name="hourglass" className="size-6 text-muted" />
@@ -101,7 +106,7 @@ export function LiveStats({ view }: { view: TeacherView }) {
             {box.names.length === 0 ? (
               <p className="mt-2 text-sm text-faint">{s.none}</p>
             ) : (
-              <ul className="mt-2.5 flex flex-wrap gap-1.5">
+              <ul className="-mx-1 mt-2.5 flex min-h-0 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain px-1 pb-1">
                 {box.names.map((name, i) => (
                   <li
                     key={`${name}-${i}`}

@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { downloadBlob, isoDate, jpDate } from '@/lib/download';
 import type { Choice, SessionSummary as Summary } from '@/types/protocol';
 import { hostCopy } from './copy';
-import { averageOkRate, doneCell, pctOfAnswered } from './logic';
+import { averageOkRate, doneCell, pctOfAnswered, recheckTotals } from './logic';
 import { PrivateName } from './privacy';
 import { summaryCsv } from './summaryCsv';
 
@@ -17,14 +17,33 @@ const CHOICE_CELL: Record<Choice, string> = {
   help: 'bg-help-soft text-help-ink',
 };
 
-export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCode: string }) {
+export function SessionSummary({
+  summary,
+  roomCode,
+  recheckEnabled,
+}: {
+  summary: Summary;
+  roomCode: string;
+  /** もう一回チェック is on: show its columns even when nobody answered it yet. */
+  recheckEnabled: boolean;
+}) {
   const c = hostCopy.summary;
   const { toast } = useFeedback();
-  const kpis = [
+  const recheck = recheckTotals(summary);
+  const showRecheck = recheckEnabled || recheck.answered > 0;
+  const kpis: { label: string; value: string; glyph?: 'trendUp' }[] = [
     { label: c.joined, value: String(summary.totalJoined) },
     { label: c.rounds, value: String(summary.roundCount) },
     { label: c.okRate, value: averageOkRate(summary) },
   ];
+  if (showRecheck)
+    kpis.push({
+      label: c.recheckKpi,
+      value:
+        recheck.couldImprove > 0 ? c.recheckKpiValue(recheck.improved, recheck.couldImprove) : '-',
+      glyph: 'trendUp',
+    });
+  const columns = showRecheck ? [...c.columns, c.recheckColumn] : c.columns;
 
   const download = () => {
     const date = isoDate();
@@ -66,30 +85,78 @@ export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCo
           </Button>
         </div>
       </div>
-      <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+      {summary.openRecheck && summary.openRecheck.answered < summary.openRecheck.asked ? (
+        <div
+          className="mt-4 flex items-start gap-3 rounded-lg bg-brand-soft/70 px-4 py-3 ring-1 ring-brand/20 ring-inset print:hidden"
+          aria-live="polite"
+        >
+          <Glyph name="recheck" className="mt-0.5 size-5 shrink-0 text-brand" />
+          <p className="min-w-0 text-sm">
+            <b className="tnum block font-extrabold break-all text-brand-ink">
+              {c.openRecheck(
+                summary.openRecheck.title,
+                summary.openRecheck.answered,
+                summary.openRecheck.asked,
+              )}
+            </b>
+            <span className="text-muted">{c.openRecheckSub}</span>
+          </p>
+        </div>
+      ) : null}
+      <dl
+        className={cn(
+          'mt-4 grid gap-2 sm:gap-3',
+          kpis.length === 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3',
+        )}
+      >
         {kpis.map((kpi) => (
           <div
             key={kpi.label}
-            className="flex flex-col-reverse rounded-lg bg-brand-soft/60 px-2 py-3 text-center ring-1 ring-brand/15 ring-inset sm:px-5 sm:py-4"
+            className={cn(
+              'flex flex-col-reverse rounded-lg px-2 py-3 text-center ring-1 ring-inset sm:px-5 sm:py-4',
+              kpi.glyph ? 'bg-ok-soft/70 ring-ok/20' : 'bg-brand-soft/60 ring-brand/15',
+            )}
           >
-            <dt className="text-[11px] leading-tight font-bold text-muted sm:text-sm">
+            <dt className="flex items-center justify-center gap-1 text-[11px] leading-tight font-bold text-muted sm:text-sm">
+              {kpi.glyph ? <Glyph name={kpi.glyph} className="size-4 text-ok sm:size-5" /> : null}
               {kpi.label}
             </dt>
-            <dd className="tnum text-2xl font-extrabold text-brand-ink sm:text-4xl">{kpi.value}</dd>
+            <dd
+              className={cn(
+                'tnum text-2xl font-extrabold sm:text-4xl',
+                kpi.glyph ? 'text-ok-ink' : 'text-brand-ink',
+              )}
+            >
+              {kpi.value}
+            </dd>
           </div>
         ))}
       </dl>
+      {showRecheck ? (
+        <p className="mt-2 flex gap-1.5 text-xs leading-relaxed text-muted sm:text-[13px]">
+          <Glyph name="info" className="mt-0.5 size-4 shrink-0 text-faint" />
+          {c.recheckNote}
+        </p>
+      ) : null}
 
       <div className="mt-5 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
-        <table className="w-full min-w-[40rem] border-collapse text-[15px] print:min-w-0">
+        <table
+          className={cn(
+            'w-full border-collapse text-[15px] print:min-w-0',
+            showRecheck ? 'min-w-[48rem]' : 'min-w-[40rem]',
+          )}
+        >
           <thead>
             <tr className="bg-surface-2 text-left text-sm text-muted">
-              {c.columns.map((col, i) => {
+              {columns.map((col, i) => {
                 const mood = (['ok', 'unsure', 'help'] as const)[i - 2];
                 return (
                   <th key={col} scope="col" className="px-4 py-3 font-bold whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5">
                       {mood ? <MoodFace mood={mood} className="size-5" /> : null}
+                      {col === c.recheckColumn ? (
+                        <Glyph name="recheck" className="size-5 text-brand" />
+                      ) : null}
                       {col}
                     </span>
                   </th>
@@ -100,7 +167,7 @@ export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCo
           <tbody>
             {summary.rounds.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-faint">
+                <td colSpan={columns.length} className="px-4 py-8 text-center text-faint">
                   {c.empty}
                 </td>
               </tr>
@@ -118,6 +185,28 @@ export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCo
                   <CountCell n={r.unsure} total={r.answered} />
                   <CountCell n={r.help} total={r.answered} />
                   <td className="px-4 py-3 whitespace-nowrap">{doneCell(r)}</td>
+                  {showRecheck ? (
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {r.rechecked > 0 ? (
+                        <span
+                          className="flex flex-col leading-tight"
+                          aria-label={c.recheckCellAria(r.improved, r.couldImprove, r.rechecked)}
+                        >
+                          <span className="inline-flex items-center gap-1 font-extrabold text-ok-ink">
+                            <Glyph name="trendUp" className="size-4" />
+                            {r.couldImprove > 0
+                              ? c.recheckKpiValue(r.improved, r.couldImprove)
+                              : '-'}
+                          </span>
+                          <small className="text-xs text-muted">
+                            {c.recheckCellSub(r.rechecked)}
+                          </small>
+                        </span>
+                      ) : (
+                        <span className="text-faint">-</span>
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               ))
             )}
@@ -128,7 +217,10 @@ export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCo
       {summary.rounds.length > 0 && summary.students.length > 0 ? (
         <section className="mt-7 print:break-before-auto">
           <h3 className="text-base font-extrabold text-ink">{c.studentsTitle}</h3>
-          <p className="mt-1 text-sm text-muted">{c.studentsNote}</p>
+          <p className="mt-1 text-sm text-muted">
+            {c.studentsNote}
+            {showRecheck ? c.recheckArrowNote : null}
+          </p>
           <div className="mt-3 max-h-[28rem] overflow-auto rounded-lg ring-1 ring-line print:max-h-none print:overflow-visible">
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-surface-2">
@@ -164,14 +256,17 @@ export function SessionSummary({ summary, roomCode }: { summary: Summary; roomCo
                     {s.choices.map((choice, ci) => (
                       <td key={ci} className="px-3 py-1.5">
                         {choice ? (
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold whitespace-nowrap',
-                              CHOICE_CELL[choice],
-                            )}
-                          >
-                            <MoodFace mood={choice} className="size-4" />
-                            {c.choiceLabel[choice]}
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold',
+                                CHOICE_CELL[choice],
+                              )}
+                            >
+                              <MoodFace mood={choice} className="size-4" />
+                              {c.choiceLabel[choice]}
+                            </span>
+                            <RecheckAfter value={s.rechecks[ci] ?? null} />
                           </span>
                         ) : (
                           <span className="px-2.5 text-faint" aria-label="未回答">
@@ -197,5 +292,28 @@ function CountCell({ n, total }: { n: number; total: number }) {
       {n}
       {total > 0 ? <small className="ml-1 text-muted">({pctOfAnswered(n, total)}%)</small> : null}
     </td>
+  );
+}
+
+/** "→ (face) わかった": the もう一回チェック answer next to the first one. */
+function RecheckAfter({ value }: { value: Choice | null }) {
+  if (!value) return null;
+  const c = hostCopy.summary;
+  return (
+    <>
+      <span className="text-xs font-extrabold text-faint" aria-hidden="true">
+        →
+      </span>
+      <span
+        className={cn(
+          'inline-flex items-center gap-1 rounded-full py-1 pr-2.5 pl-1.5 text-xs font-extrabold ring-1 ring-current/20 ring-inset',
+          CHOICE_CELL[value],
+        )}
+      >
+        <span className="sr-only">{c.recheckColumn}：</span>
+        <MoodFace mood={value} className="size-4" />
+        {c.recheckLabel[value]}
+      </span>
+    </>
   );
 }

@@ -29,7 +29,7 @@ export function ChoicePick({
   title: string;
   /** The current answer, outlined while re-choosing. */
   current: Choice | null;
-  sending: Choice | 'done' | 'rename' | null;
+  sending: Choice | 'done' | 'rename' | 'call' | null;
   disabled: boolean;
   onPick: (choice: Choice) => void;
   onCancel?: () => void;

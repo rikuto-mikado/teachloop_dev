@@ -17,7 +17,7 @@ This module is pure: no I/O, randomness is injected.
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -192,3 +192,56 @@ def build_sized_groups(
         else:
             share_groups.append(Group("share", [_as(s, "share") for s, _ in bucket]))
     return teach_groups + share_groups
+
+
+# ---------------------------------------------------------------------------
+# Avoid repeated partners (new, opt-in; the default stays a single shuffle)
+# ---------------------------------------------------------------------------
+
+PairKey = frozenset[str]
+AVOID_REPEAT_TRIES = 160
+
+
+def pair_keys(group: Group) -> list[PairKey]:
+    """Every pair of studentIds that worked together in ``group``."""
+    ids = [m.student_id for m in group.members]
+    return [frozenset((a, b)) for i, a in enumerate(ids) for b in ids[i + 1 :]]
+
+
+def repeat_score(groups: Sequence[Group], met: Mapping[PairKey, int]) -> int:
+    """How often the pairs in ``groups`` already met (0 = all new partners)."""
+    return sum(met.get(key, 0) for g in groups for key in pair_keys(g))
+
+
+def build_avoiding_repeats(
+    ok_list: Sequence[Student],
+    unsure_list: Sequence[Student],
+    help_list: Sequence[Student],
+    build: Callable[[list[Student], list[Student], list[Student]], list[Group]],
+    met: Mapping[PairKey, int],
+    rng: random.Random,
+    tries: int = AVOID_REPEAT_TRIES,
+) -> list[Group]:
+    """Choose, among several shuffles, the grouping with the fewest repeated partners.
+
+    The grouping rules themselves are untouched: every candidate is a regular ``build``
+    result (``build_groups`` / ``build_sized_groups``) for one shuffle, so roles, sizes and
+    invariants are exactly those of the normal algorithm. Only *which* shuffle is used
+    changes. Ties keep the earliest candidate; a perfect candidate (score 0) ends the
+    search early.
+    """
+    best: list[Group] | None = None
+    best_score = 0
+    for _ in range(max(1, tries)):
+        candidate = build(
+            shuffle(list(ok_list), rng),
+            shuffle(list(unsure_list), rng),
+            shuffle(list(help_list), rng),
+        )
+        score = repeat_score(candidate, met)
+        if best is None or score < best_score:
+            best, best_score = candidate, score
+            if score == 0:
+                break
+    assert best is not None  # noqa: S101 - the loop runs at least once
+    return best

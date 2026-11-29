@@ -37,6 +37,23 @@ export function pickChoice(skill: number, roll: number): Choice {
   return 'unsure';
 }
 
+/**
+ * もう一回チェック: after teaching, most learners move up a step (that is the point of
+ * peer teaching); weaker students sometimes stay where they were.
+ */
+export function pickRecheck(first: Choice, skill: number, roll: number): Choice {
+  if (first === 'ok') return 'ok';
+  const stay = 0.35 - 0.25 * skill;
+  if (roll < stay) return first;
+  if (first === 'help' && roll < stay + 0.3) return 'unsure';
+  return 'ok';
+}
+
+/** Odd-numbered groups ring for the teacher once, so every demo shows 先生をよぶ. */
+export function demoGroupCalls(groupNo: number): boolean {
+  return groupNo % 2 === 1;
+}
+
 const between = (min: number, max: number, random: () => number) =>
   Math.round(min + random() * (max - min));
 
@@ -45,6 +62,7 @@ class DemoBot {
   private phase = '';
   private group = '';
   private lastSeenMessage = 0;
+  private recheckPlanned = false;
   private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor(
@@ -127,6 +145,7 @@ class DemoBot {
     if (key !== this.group) {
       // New groups (incl. a rematch): plan this group's conversation.
       this.group = key;
+      this.recheckPlanned = false;
       this.clear();
       this.lastSeenMessage = Math.max(0, ...(info.chat ?? []).map((m) => m.id));
       const has = (line: Line) => bots.filter((m) => m.role === line.role).length > line.slot;
@@ -149,8 +168,25 @@ class DemoBot {
         this.later(doneAt, () => {
           this.send({ type: 'student.group_done' });
         });
+        // Some groups get stuck midway and ring for the teacher (先生をよぶ).
+        if (info.helpCalledAt === null && demoGroupCalls(info.groupNo)) {
+          this.later(Math.round(doneAt * (0.25 + 0.2 * this.random())), () => {
+            this.send({ type: 'student.help_call', active: true });
+          });
+        }
       }
       return;
+    }
+
+    // もう一回チェック once the group has finished teaching.
+    if (view.recheckEnabled && info.done && view.myRecheck === null && !this.recheckPlanned) {
+      this.recheckPlanned = true;
+      const first = view.myAnswer;
+      if (first) {
+        this.later(between(1800, 6500, this.random), () => {
+          this.send({ type: 'student.recheck', choice: pickRecheck(first, skill, this.random()) });
+        });
+      }
     }
 
     // Someone real (a phone in the demo room, or the teacher) wrote: the leader answers.

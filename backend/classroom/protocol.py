@@ -23,6 +23,12 @@ MAX_ARCHIVED_ROUNDS = 100  # per session; the oldest are dropped (memory guard)
 TIMER_MIN_SECONDS = 30
 TIMER_MAX_SECONDS = 60 * 60
 TIMER_DEFAULT_SECONDS = 3 * 60
+HELP_CALL_BURST = 4  # 先生をよぶ toggles …
+HELP_CALL_BURST_SECONDS = 10.0  # … per this window, per connection
+RECHECK_BURST = 6  # もう一回チェック changes …
+RECHECK_BURST_SECONDS = 10.0  # … per this window, per connection
+MATCH_BURST = 4  # matchings (incl. 組み直す) …
+MATCH_BURST_SECONDS = 10.0  # … per this window, per room (avoid-repeat search is costly)
 ROOM_TTL_SECONDS = 12 * 60 * 60
 HELLO_TIMEOUT_SECONDS = 5.0
 
@@ -111,6 +117,10 @@ class MatchInfo(TypedDict):
     partners: list[Partner]
     # Group chat for this group; None when chat is off or the student has no partner.
     chat: list[ChatMessageView] | None
+    # 先生をよぶ: when someone in this group called the teacher (epoch ms); None = no call.
+    helpCalledAt: int | None
+    # Place in the teacher's queue (1 = the teacher comes here next); None = no call.
+    helpOrder: int | None
 
 
 class TimerView(TypedDict):
@@ -139,6 +149,22 @@ class RecordRow(TypedDict):
     groupType: GroupType | None
     role: Role | None
     partners: list[str]
+    recheck: Choice | None  # もう一回チェック after teaching; None = not answered
+
+
+class FinalRecheck(TypedDict):
+    """もう一回チェック for the last question, still open after the class ended."""
+
+    title: str
+    choice: Choice  # the student's first answer to that question
+
+
+class OpenRecheck(TypedDict):
+    """Teacher's view of the last question's もう一回チェック, still open after ENDED."""
+
+    title: str
+    asked: int  # students who were in a group on the last question
+    answered: int
 
 
 class StudentView(TypedDict):
@@ -149,11 +175,15 @@ class StudentView(TypedDict):
     isLocked: bool
     chatEnabled: bool
     soundEnabled: bool  # the teacher allows sound effects on students' devices
+    recheckEnabled: bool  # もう一回チェック is on for this room
     isRegistered: bool
     myName: str
     totalJoined: int
     totalAnswered: int
     myAnswer: Choice | None
+    myRecheck: Choice | None  # MATCHED: this round; ENDED: the last question (finalRecheck)
+    # ENDED only: the last question's もう一回チェック can still be answered.
+    finalRecheck: FinalRecheck | None
     matchInfo: MatchInfo | None
     timer: TimerView | None  # only while MATCHED
     record: list[RecordRow] | None  # only while ENDED: this student's own answers
@@ -168,6 +198,7 @@ class ParticipantView(TypedDict):
 class GroupMemberView(TypedDict):
     name: str
     role: Role
+    recheck: Choice | None  # もう一回チェック answer; None = not (yet) answered
 
 
 class GroupView(TypedDict):
@@ -176,6 +207,7 @@ class GroupView(TypedDict):
     done: bool
     members: list[GroupMemberView]
     messageCount: int
+    helpCalledAt: int | None  # 先生をよぶ (epoch ms); None = no open call
 
 
 class RoundSummary(TypedDict):
@@ -187,11 +219,17 @@ class RoundSummary(TypedDict):
     help: int
     groupCount: int
     doneCount: int
+    # もう一回チェック: how many answered it, how many of them had not chosen "ok" first,
+    # and how many of those moved up (help → unsure/ok, unsure → ok).
+    rechecked: int
+    couldImprove: int
+    improved: int
 
 
 class StudentSummary(TypedDict):
     name: str
     choices: list[Choice | None]  # aligned with SessionSummary.rounds
+    rechecks: list[Choice | None]  # もう一回チェック, aligned with SessionSummary.rounds
 
 
 class SessionSummary(TypedDict):
@@ -199,6 +237,7 @@ class SessionSummary(TypedDict):
     roundCount: int
     rounds: list[RoundSummary]
     students: list[StudentSummary]
+    openRecheck: OpenRecheck | None  # the last question still collects もう一回チェック
 
 
 class WatchedChat(TypedDict):
@@ -227,6 +266,8 @@ class TeacherView(TypedDict):
     summary: SessionSummary | None
     plan: list[PlanItem]
     groupSize: int | None  # None = automatic (pairs / trios, the prototype's algorithm)
+    avoidRepeat: bool  # prefer partners students have not worked with yet this session
+    recheckEnabled: bool
     soundEnabled: bool
     timerSettings: TimerSettings
     timer: TimerView | None

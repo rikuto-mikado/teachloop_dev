@@ -117,7 +117,10 @@ export function FindPartner({
               ref={closeRef}
               type="button"
               onClick={onClose}
-              className="mt-2 h-14 w-full rounded-lg bg-white text-lg font-extrabold text-ink shadow-pop transition-transform active:scale-[0.98]"
+              className={cn(
+                'mt-2 h-14 w-full rounded-lg bg-white text-lg font-extrabold shadow-pop transition-transform active:scale-[0.98]',
+                tone.onWhite,
+              )}
             >
               {c.close}
             </button>

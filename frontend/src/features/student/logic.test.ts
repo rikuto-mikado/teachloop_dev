@@ -19,11 +19,14 @@ const base: StudentView = {
   isLocked: false,
   chatEnabled: false,
   soundEnabled: true,
+  recheckEnabled: false,
   isRegistered: true,
   myName: 'はな',
   totalJoined: 3,
   totalAnswered: 0,
   myAnswer: null,
+  myRecheck: null,
+  finalRecheck: null,
   matchInfo: null,
   timer: null,
   record: null,
@@ -36,6 +39,8 @@ const info = (over: Partial<MatchInfo>): MatchInfo => ({
   done: false,
   partners: [],
   chat: null,
+  helpCalledAt: null,
+  helpOrder: null,
   ...over,
 });
 
@@ -101,6 +106,7 @@ describe('recordLine', () => {
     groupType: 'teach_pair' as const,
     role: 'teach' as const,
     partners: ['あおい', 'はると'],
+    recheck: null,
   };
   it('describes who the student worked with', () => {
     expect(recordLine(row)).toBe('グループ3・あおいさん・はるとさんと教えた');

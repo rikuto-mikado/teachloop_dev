@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/Button';
 import { useFeedback } from '@/components/ui/feedback-context';
 import { cn } from '@/lib/cn';
 import type { Choice, RecordRow } from '@/types/protocol';
-import { choiceCopy, studentCopy } from './copy';
+import { choiceCopy, recheckCopy, studentCopy } from './copy';
 import { recordLine } from './logic';
+import { Recheck } from './Recheck';
 
 const CHOICE_PILL: Record<Choice, string> = {
   ok: 'bg-ok-soft text-ok-ink',
@@ -21,7 +22,16 @@ export function Ended({
   record,
   name,
   roomCode,
+  finalRecheck,
 }: {
+  /** The last question's もう一回チェック, still open after the class ended. */
+  finalRecheck: {
+    title: string;
+    value: Choice | null;
+    sending: Choice | null;
+    disabled: boolean;
+    onPick: (choice: Choice) => Promise<boolean>;
+  } | null;
   onRename: () => void;
   record: RecordRow[];
   name: string;
@@ -71,6 +81,19 @@ export function Ended({
         {c.sub[1]}
       </p>
 
+      {finalRecheck ? (
+        <div className="mt-6 w-full text-left">
+          <Recheck
+            eyebrow={studentCopy.recheck.finalEyebrow}
+            context={studentCopy.recheck.finalSub(finalRecheck.title)}
+            value={finalRecheck.value}
+            sending={finalRecheck.sending}
+            disabled={finalRecheck.disabled}
+            onPick={finalRecheck.onPick}
+          />
+        </div>
+      ) : null}
+
       {record.length > 0 ? (
         <section className="mt-6 w-full text-left" aria-labelledby="record-title">
           <h2
@@ -103,6 +126,23 @@ export function Ended({
                     <MoodFace mood={row.choice} className="mr-1" />
                     {choiceCopy[row.choice].label}
                   </span>
+                  {row.recheck ? (
+                    <>
+                      <span className="text-xs font-extrabold text-faint" aria-hidden="true">
+                        →
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-xs font-extrabold',
+                          CHOICE_PILL[row.recheck],
+                        )}
+                      >
+                        <span className="sr-only">{r.after}：</span>
+                        <MoodFace mood={row.recheck} className="mr-1" />
+                        {recheckCopy[row.recheck].label}
+                      </span>
+                    </>
+                  ) : null}
                   <span className="min-w-0 text-sm font-bold break-all text-muted">
                     {recordLine(row)}
                   </span>

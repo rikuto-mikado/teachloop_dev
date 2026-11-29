@@ -199,91 +199,20 @@ export function ControlBar({
   const blocked = needsTitle && !lockedOut && !sendTitle;
 
   return (
-    <Card className="p-4 sm:p-6">
-      <h1 className="text-xl font-extrabold tracking-tight text-balance break-all sm:text-3xl">
-        {hostCopy.headerTitle(view.status, view.title)}
-      </h1>
-
-      <form
-        noValidate
-        className="mt-3 flex flex-col gap-3 sm:mt-4 lg:flex-row lg:items-start"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (disabled || cta.disabled) return;
-          if (requireTitle()) cta.run();
-        }}
-      >
-        {needsTitle && locked ? (
-          next ? (
-            <LockedTitle
-              label={view.status === 'WAITING' ? c.titleLabelFirst : c.titleLabelNext(view.round)}
-              title={next.title}
-            />
-          ) : null
-        ) : needsTitle ? (
-          <QuestionTitleField
-            id={inputId}
-            inputRef={inputRef}
-            label={view.status === 'WAITING' ? c.titleLabelFirst : c.titleLabelNext(view.round)}
-            value={draft}
-            cleaned={title}
-            onChange={changeDraft}
-            onQuickFill={(text) => {
-              changeDraft(text);
-              setLinkedId(null);
-            }}
-            questionNumber={view.status === 'WAITING' ? 1 : view.round + 1}
-            error={titleError}
-            shakeKey={shakeKey}
-            suggestions={queue.filter((p) => p.id !== typedPlanItemId).slice(0, 3)}
-            onPickSuggestion={pickPlanItem}
-            linked={typedPlanItemId !== undefined}
-            planLeft={queue.length}
-            planTotal={view.plan.length}
-            onOpenPlan={onOpenPlan}
-          />
-        ) : null}
-        <div className={cn('flex flex-col gap-3 sm:flex-row', needsTitle && 'lg:mt-[1.625rem]')}>
-          <Button
-            type="submit"
-            size="xl"
-            variant={cta.variant}
-            loading={busy === cta.key}
-            disabled={disabled || cta.disabled}
-            // Not `disabled`: a click must still explain what is missing.
-            aria-disabled={blocked || undefined}
-            title={blocked ? c.ctaBlocked : undefined}
-            className={cn(
-              'lg:min-w-80',
-              !needsTitle && 'lg:min-w-96',
-              blocked && 'opacity-55 saturate-50 hover:opacity-70 active:scale-100',
-            )}
-            aria-describedby={hintId}
-            icon={<Glyph name={cta.glyph} className="size-6" />}
-          >
-            {cta.label}
-          </Button>
-          {view.status === 'MATCHED' ? (
-            <Button
-              size="xl"
-              variant="secondary"
-              loading={busy === 'host.match'}
-              disabled={disabled}
-              onClick={() =>
-                void act({ type: 'host.match' }, { confirm: hostCopy.confirm.rematch })
-              }
-              icon={<Glyph name="shuffle" className="size-6" />}
-            >
-              {c.rematch}
-            </Button>
-          ) : null}
+    // A container: the bar is full width in class, but shares the row with 授業の設定 in the
+    // lobby, so its layout follows its own width rather than the window's.
+    <Card className="@container p-4 sm:px-6 sm:py-5">
+      {/* Title + what to do next, with the rarely used actions on the right: one compact
+          band, so the class (groups, stats) gets the screen. */}
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <h1 className="text-xl font-extrabold tracking-tight text-balance break-all sm:text-2xl sm:leading-tight">
+            {hostCopy.headerTitle(view.status, view.title)}
+          </h1>
+          <p id={hintId} className="mt-0.5 text-sm text-muted" aria-live="polite">
+            {hint}
+          </p>
         </div>
-      </form>
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p id={hintId} className="min-w-0 flex-1 basis-56 text-sm text-muted" aria-live="polite">
-          {hint}
-        </p>
         {/* In ENDED the primary CTA already is "reset" and "end" does not apply. */}
         {view.status !== 'ENDED' ? (
           <div className="flex flex-wrap gap-1.5">
@@ -320,6 +249,89 @@ export function ControlBar({
           </div>
         ) : null}
       </div>
+
+      <form
+        noValidate
+        className="mt-3 flex flex-col gap-3 @3xl:flex-row @3xl:items-start"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (disabled || cta.disabled) return;
+          if (requireTitle()) cta.run();
+        }}
+      >
+        {needsTitle && locked ? (
+          next ? (
+            <LockedTitle
+              label={view.status === 'WAITING' ? c.titleLabelFirst : c.titleLabelNext(view.round)}
+              title={next.title}
+            />
+          ) : null
+        ) : needsTitle ? (
+          <QuestionTitleField
+            id={inputId}
+            inputRef={inputRef}
+            label={view.status === 'WAITING' ? c.titleLabelFirst : c.titleLabelNext(view.round)}
+            value={draft}
+            cleaned={title}
+            onChange={changeDraft}
+            onQuickFill={(text) => {
+              changeDraft(text);
+              setLinkedId(null);
+            }}
+            questionNumber={view.status === 'WAITING' ? 1 : view.round + 1}
+            error={titleError}
+            shakeKey={shakeKey}
+            suggestions={queue.filter((p) => p.id !== typedPlanItemId).slice(0, 3)}
+            onPickSuggestion={pickPlanItem}
+            linked={typedPlanItemId !== undefined}
+            planLeft={queue.length}
+            planTotal={view.plan.length}
+            onOpenPlan={onOpenPlan}
+          />
+        ) : null}
+        <div className={cn('flex flex-col gap-3 @lg:flex-row', needsTitle && '@3xl:mt-[1.625rem]')}>
+          <Button
+            type="submit"
+            size="xl"
+            variant={cta.variant}
+            loading={busy === cta.key}
+            disabled={disabled || cta.disabled}
+            // Not `disabled`: a click must still explain what is missing.
+            aria-disabled={blocked || undefined}
+            title={blocked ? c.ctaBlocked : undefined}
+            className={cn(
+              '@3xl:min-w-80',
+              !needsTitle && '@3xl:min-w-96',
+              blocked && 'opacity-55 saturate-50 hover:opacity-70 active:scale-100',
+            )}
+            aria-describedby={hintId}
+            icon={<Glyph name={cta.glyph} className="size-6" />}
+          >
+            {cta.label}
+          </Button>
+          {view.status === 'MATCHED' ? (
+            <Button
+              size="xl"
+              variant="secondary"
+              loading={busy === 'host.match'}
+              disabled={disabled}
+              onClick={() =>
+                void act(
+                  { type: 'host.match' },
+                  {
+                    confirm: view.recheckEnabled
+                      ? hostCopy.confirm.rematchWithRecheck
+                      : hostCopy.confirm.rematch,
+                  },
+                )
+              }
+              icon={<Glyph name="shuffle" className="size-6" />}
+            >
+              {c.rematch}
+            </Button>
+          ) : null}
+        </div>
+      </form>
     </Card>
   );
 }
@@ -327,7 +339,7 @@ export function ControlBar({
 /** Demo: the next question, fixed (read-only), in the place of the title field. */
 function LockedTitle({ label, title }: { label: string; title: string }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col lg:max-w-xl">
+    <div className="flex min-w-0 flex-1 flex-col @3xl:max-w-xl">
       <span className="mb-1.5 flex items-center gap-2 px-0.5 text-sm font-extrabold text-ink-2">
         {label}
         <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] leading-none font-extrabold text-brand-ink">

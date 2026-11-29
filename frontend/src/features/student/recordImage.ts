@@ -2,7 +2,7 @@ import { glyphMarkup, moodMarkup, svgImage } from '@/components/icons/markup';
 import { downloadBlob, isoDate, jpDate } from '@/lib/download';
 import { groupMark, MARK_HEX } from '@/lib/groupMark';
 import type { Choice, RecordRow } from '@/types/protocol';
-import { choiceCopy, studentCopy } from './copy';
+import { choiceCopy, recheckCopy, studentCopy } from './copy';
 import { recordLine } from './logic';
 
 /**
@@ -199,18 +199,27 @@ export async function renderRecordImage(
     }
     cy += 8;
 
-    // Choice pill.
-    const choice = choiceCopy[card.row.choice];
-    const colors = CHOICE_COLORS[card.row.choice];
-    ctx.font = font(800, 30);
-    const pillW = ctx.measureText(choice.label).width + 40 + 50;
-    ctx.fillStyle = colors.bg;
-    roundRect(ctx, PAD + cardPad, cy, pillW, 52, 26);
-    ctx.fill();
-    const face = faceOf[card.row.choice];
-    if (face) ctx.drawImage(face, PAD + cardPad + 8, cy + 6, 40, 40);
-    ctx.fillStyle = colors.ink;
-    ctx.fillText(choice.label, PAD + cardPad + 56, cy + 10);
+    // Choice pill, then (もう一回チェック) an arrow and the understanding after teaching.
+    const pill = (value: Choice, label: string, x: number): number => {
+      const colors = CHOICE_COLORS[value];
+      ctx.font = font(800, 30);
+      const pillW = ctx.measureText(label).width + 40 + 50;
+      ctx.fillStyle = colors.bg;
+      roundRect(ctx, x, cy, pillW, 52, 26);
+      ctx.fill();
+      const face = faceOf[value];
+      if (face) ctx.drawImage(face, x + 8, cy + 6, 40, 40);
+      ctx.fillStyle = colors.ink;
+      ctx.fillText(label, x + 56, cy + 10);
+      return x + pillW;
+    };
+    const afterFirst = pill(card.row.choice, choiceCopy[card.row.choice].label, PAD + cardPad);
+    if (card.row.recheck) {
+      ctx.fillStyle = '#8a93a6';
+      ctx.font = font(800, 30);
+      ctx.fillText('→', afterFirst + 14, cy + 10);
+      pill(card.row.recheck, recheckCopy[card.row.recheck].label, afterFirst + 58);
+    }
     cy += 68;
 
     ctx.fillStyle = '#344054';

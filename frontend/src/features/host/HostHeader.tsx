@@ -51,7 +51,7 @@ export function HostHeader({
   const full = view ? view.participantCount >= view.maxParticipants : false;
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-md print:hidden">
-      <div className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 py-2.5 sm:gap-3 sm:py-3 lg:px-8">
+      <div className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 py-2.5 sm:gap-3 sm:py-3 lg:gap-2 lg:px-8 lg:py-2">
         <div className="flex items-center gap-x-3 gap-y-3 sm:flex-wrap sm:gap-x-4">
           <Link to="/" className="rounded-sm" aria-label="TeachLoop トップへ">
             <LogoMark className="size-9" />

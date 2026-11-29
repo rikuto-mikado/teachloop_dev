@@ -53,7 +53,9 @@ export function StudentRoom({
   // Purely local UI state (CLAUDE.md §12).
   const [rechoosing, setRechoosing] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [sending, setSending] = useState<Choice | 'done' | 'rename' | null>(null);
+  const [sending, setSending] = useState<Choice | 'done' | 'rename' | 'call' | null>(null);
+  // もう一回チェック has its own sending state: it must not dim the first-answer cards.
+  const [recheckSending, setRecheckSending] = useState<Choice | null>(null);
 
   // Re-choose mode is cancelled automatically when round or status changes.
   const phaseKey = view ? `${view.round}:${view.status}` : '';
@@ -151,6 +153,26 @@ export function StudentRoom({
       return false;
     } finally {
       setSending(null);
+    }
+  };
+
+  const sendRecheck = async (choice: Choice): Promise<boolean> => {
+    if (recheckSending) return false;
+    setRecheckSending(choice);
+    try {
+      await request({ type: 'student.recheck', choice });
+      sound.play('select');
+      return true;
+    } catch (error) {
+      toast(
+        error instanceof RequestError
+          ? error.message
+          : '送信に失敗しました。もう一度押してください。',
+        'error',
+      );
+      return false;
+    } finally {
+      setRecheckSending(null);
     }
   };
 
@@ -297,11 +319,35 @@ export function StudentRoom({
                       timer={view.timer}
                       clockOffset={clockOffset}
                       onFind={findable ? () => setFindOpen(true) : null}
+                      recheck={
+                        view.recheckEnabled
+                          ? {
+                              value: view.myRecheck,
+                              sending: recheckSending,
+                              onPick: sendRecheck,
+                            }
+                          : null
+                      }
+                      callSending={sending === 'call'}
+                      onCall={(active) => {
+                        void send({ type: 'student.help_call', active }, 'call');
+                      }}
                     />
                   ) : screen === 'noMatch' ? (
                     <NoMatch />
                   ) : (
                     <Ended
+                      finalRecheck={
+                        view.finalRecheck
+                          ? {
+                              title: view.finalRecheck.title,
+                              value: view.myRecheck,
+                              sending: recheckSending,
+                              disabled: offline,
+                              onPick: sendRecheck,
+                            }
+                          : null
+                      }
                       onRename={() => setRenaming(true)}
                       record={view.record ?? []}
                       name={displayName}

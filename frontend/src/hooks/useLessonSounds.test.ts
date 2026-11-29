@@ -52,3 +52,20 @@ describe('useLessonSounds', () => {
     expect(run(base, matched, { ...matched }, { ...matched })).toEqual(['match']);
   });
 });
+
+describe('useLessonSounds: 先生をよぶ', () => {
+  const play = vi.spyOn(sound, 'play').mockImplementation(() => undefined);
+  beforeEach(() => play.mockClear());
+
+  it('chimes for a new call, not for a resolved one or on reload', () => {
+    const matched: LessonMoment = { ...base, status: 'MATCHED', groupsKey: '1:a' };
+    const { rerender } = renderHook((m: LessonMoment) => useLessonSounds(m), {
+      initialProps: { ...matched, latestCall: 5 },
+    });
+    rerender({ ...matched, latestCall: 5 });
+    rerender({ ...matched, latestCall: 9 }); // a new call
+    rerender({ ...matched, latestCall: 5 }); // the newest was resolved
+    rerender({ ...matched, latestCall: 0 });
+    expect(play.mock.calls.map(([cue]) => cue)).toEqual(['call']);
+  });
+});

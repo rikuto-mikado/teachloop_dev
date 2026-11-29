@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { GroupView } from '@/types/protocol';
 import {
   averageOkRate,
   barSegments,
   cleanTitleInput,
   doneCell,
   formatRoomCode,
+  groupLabel,
+  openCalls,
   pctOfAnswered,
+  recheckProgress,
 } from './logic';
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `n${i}`);
@@ -73,6 +77,9 @@ describe('summary helpers', () => {
       help: 0,
       groupCount: 0,
       doneCount: 0,
+      rechecked: 0,
+      couldImprove: 0,
+      improved: 0,
     });
     expect(
       averageOkRate({
@@ -80,9 +87,12 @@ describe('summary helpers', () => {
         roundCount: 2,
         rounds: [round(1, 2), round(2, 2)],
         students: [],
+        openRecheck: null,
       }),
     ).toBe('75%');
-    expect(averageOkRate({ totalJoined: 0, roundCount: 0, rounds: [], students: [] })).toBe('-');
+    expect(
+      averageOkRate({ totalJoined: 0, roundCount: 0, rounds: [], students: [], openRecheck: null }),
+    ).toBe('-');
   });
 
   it('formats done cells and codes', () => {
@@ -96,6 +106,9 @@ describe('summary helpers', () => {
         help: 0,
         groupCount: 0,
         doneCount: 0,
+        rechecked: 0,
+        couldImprove: 0,
+        improved: 0,
       }),
     ).toBe('-');
     expect(
@@ -108,9 +121,52 @@ describe('summary helpers', () => {
         help: 2,
         groupCount: 2,
         doneCount: 1,
+        rechecked: 0,
+        couldImprove: 0,
+        improved: 0,
       }),
     ).toBe('1 / 2');
     expect(formatRoomCode('048213')).toBe('048 213');
     expect(pctOfAnswered(1, 3)).toBe(33);
+  });
+});
+
+describe('先生をよぶ & もう一回チェック helpers', () => {
+  const group = (groupNo: number, over: Partial<GroupView> = {}): GroupView => ({
+    groupNo,
+    groupType: 'teach_pair',
+    done: false,
+    members: [
+      { name: 'a', role: 'teach', recheck: null },
+      { name: 'b', role: 'learn', recheck: null },
+    ],
+    messageCount: 0,
+    helpCalledAt: null,
+    ...over,
+  });
+
+  it('lists open calls oldest first', () => {
+    const calls = openCalls([
+      group(1, { helpCalledAt: 300 }),
+      group(2),
+      group(3, { helpCalledAt: 100 }),
+    ]);
+    expect(calls.map((g) => g.groupNo)).toEqual([3, 1]);
+    expect(groupLabel(group(4, { groupType: 'all_help' }))).toBe('全員で先生と確認');
+  });
+
+  it('counts もう一回チェック among finished groups only', () => {
+    expect(
+      recheckProgress([
+        group(1, {
+          done: true,
+          members: [
+            { name: 'a', role: 'teach', recheck: 'ok' },
+            { name: 'b', role: 'learn', recheck: null },
+          ],
+        }),
+        group(2),
+      ]),
+    ).toEqual({ asked: 2, answered: 1 });
   });
 });

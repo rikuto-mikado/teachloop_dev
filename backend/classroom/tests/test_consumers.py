@@ -382,3 +382,124 @@ async def test_plan_stays_with_the_host_and_timer_reaches_students() -> None:
     assert (await recv_until(teacher, "error"))["code"] == "INVALID_INPUT"
     for comm in (teacher, kid, other):
         await comm.disconnect()
+
+
+async def test_help_call_and_recheck_reach_only_who_needs_them() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    c = await student(room, "student_c", "C")
+    d = await student(room, "student_d", "D")
+    await h.send_json_to({"type": "host.set_recheck", "enabled": True, "reqId": "r"})
+    await recv_until(h, "ack")
+    assert (await latest_state(a))["recheckEnabled"] is True
+    await h.send_json_to({"type": "host.set_avoid_repeat", "enabled": True, "reqId": "v"})
+    await recv_until(h, "ack")
+    assert (await latest_state(h))["avoidRepeat"] is True
+    assert await a.receive_nothing(timeout=0.15), "avoidRepeat is host-only"
+
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm, choice in ((a, "ok"), (b, "help"), (c, "ok"), (d, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "x"})
+        await recv_until(comm, "ack")
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+
+    a_view = await latest_state(a)
+    mate_name = a_view["matchInfo"]["partners"][0]["name"]
+    comms = {"A": a, "B": b, "C": c, "D": d}
+    mate = comms[mate_name]
+    outsiders = [comm for name, comm in comms.items() if name not in ("A", mate_name)]
+    for comm in (mate, *outsiders):
+        await latest_state(comm)
+    await latest_state(h)
+
+    # 先生をよぶ: the group and the host are told; other groups get no push.
+    await a.send_json_to({"type": "student.help_call", "active": True, "reqId": "c"})
+    await recv_until(a, "ack")
+    assert (await latest_state(mate))["matchInfo"]["helpCalledAt"] is not None
+    for comm in outsiders:
+        assert await comm.receive_nothing(timeout=0.15)
+    group_no = a_view["matchInfo"]["groupNo"]
+    assert (await latest_state(h))["groups"][group_no - 1]["helpCalledAt"] is not None
+    await h.send_json_to({"type": "host.help_resolve", "groupNo": group_no, "reqId": "z"})
+    await recv_until(h, "ack")
+    assert (await latest_state(a))["matchInfo"]["helpCalledAt"] is None
+
+    # Tapping it again and again is throttled.
+    codes = []
+    for i in range(8):
+        active = i % 2 == 0
+        await a.send_json_to({"type": "student.help_call", "active": active, "reqId": f"h{i}"})
+    while not await a.receive_nothing(timeout=0.2):
+        msg = await a.receive_json_from()
+        if msg["type"] == "error":
+            codes.append(msg["code"])
+    assert "RATE_LIMITED" in codes
+
+    # もう一回チェック: only the student and the host see it.
+    await a.send_json_to({"type": "student.group_done", "reqId": "g"})
+    await recv_until(a, "ack")
+    await latest_state(mate)
+    await a.send_json_to({"type": "student.recheck", "choice": "ok", "reqId": "k"})
+    await recv_until(a, "ack")
+    assert (await latest_state(a))["myRecheck"] == "ok"
+    assert await mate.receive_nothing(timeout=0.15)
+    members = (await latest_state(h))["groups"][group_no - 1]["members"]
+    assert {m["name"]: m["recheck"] for m in members}["A"] == "ok"
+
+    await a.send_json_to({"type": "student.recheck", "choice": "maybe", "reqId": "bad"})
+    assert (await recv_until(a, "error"))["code"] == "INVALID_INPUT"
+    for comm in (h, a, b, c, d):
+        await comm.disconnect()
+
+
+async def test_no_op_messages_push_nothing_to_others() -> None:
+    """A repeated answer or cancelling a call that is not open changes nothing, so no other
+    connection is woken (otherwise one client could make the server rebuild every view)."""
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm in (a, b):
+        await comm.send_json_to({"type": "student.answer", "choice": "ok", "reqId": "x"})
+        await recv_until(comm, "ack")
+    for comm in (h, a, b):
+        await latest_state(comm)
+    rev = room.rev
+    for i in range(5):
+        await a.send_json_to({"type": "student.answer", "choice": "ok", "reqId": f"r{i}"})
+        await recv_until(a, "ack")
+    assert room.rev == rev
+    assert await b.receive_nothing(timeout=0.2)
+    assert await h.receive_nothing(timeout=0.2)
+    for comm in (h, a, b):
+        await comm.disconnect()
+
+
+async def test_matching_is_throttled_per_room() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm, choice in ((a, "ok"), (b, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "x"})
+        await recv_until(comm, "ack")
+    codes = []
+    for i in range(6):
+        await h.send_json_to({"type": "host.match", "reqId": f"m{i}"})
+        while True:
+            msg = await recv(h)
+            if msg["type"] in ("ack", "error") and msg.get("reqId") == f"m{i}":
+                codes.append(msg.get("code", "ack"))
+                break
+    assert codes[:4] == ["ack"] * 4
+    assert "RATE_LIMITED" in codes[4:]
+    for comm in (h, a, b):
+        await comm.disconnect()

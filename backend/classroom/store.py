@@ -21,6 +21,8 @@ from .protocol import (
     ERROR_MESSAGES,
     GROUP_SIZE_MAX,
     GROUP_SIZE_MIN,
+    MATCH_BURST,
+    MATCH_BURST_SECONDS,
     MAX_ARCHIVED_ROUNDS,
     MAX_PARTICIPANTS,
     MAX_ROOMS,
@@ -36,6 +38,7 @@ from .protocol import (
     RoundSummary,
     Status,
 )
+from .ratelimit import TokenBucket
 from .validators import clean_chat, clean_name, clean_title, is_plan_item_id
 
 
@@ -66,6 +69,8 @@ class Answer:
     student_id: str
     name: str
     choice: Choice
+    # もう一回チェック: the student's understanding after teaching (MATCHED, group done).
+    recheck: Choice | None = None
 
 
 @dataclass(slots=True)
@@ -86,6 +91,8 @@ class MatchedGroup:
     # next round, end and reset).
     messages: list[ChatMessage] = field(default_factory=list)
     next_message_id: int = 1
+    # 先生をよぶ: when the group called the teacher (epoch ms); None = no open call.
+    help_called_at: int | None = None
 
     @property
     def message_count(self) -> int:
@@ -126,7 +133,11 @@ class RecordEntry:
     group_type: GroupType | None
     role: Role | None
     partners: list[str]
+    recheck: Choice | None = None
 
+
+# Understanding order, for "did it go up after teaching?".
+_RANK: dict[Choice, int] = {"help": 0, "unsure": 1, "ok": 2}
 
 TIMER_EXTEND_MAX_SECONDS = 10 * 60
 TIMER_NOT_NOW_MESSAGE = "タイマーは教え合いのあいだだけ使えます。"
@@ -141,6 +152,9 @@ def _seconds(value: object, low: int, high: int) -> int:
 
 CHAT_OFF_MESSAGE = "チャットは今オフになっています。"
 CHAT_NOT_NOW_MESSAGE = "チャットは教え合いのあいだだけ使えます。"
+HELP_CALL_NOT_NOW_MESSAGE = "先生をよべるのは教え合いのあいだだけです。"
+RECHECK_OFF_MESSAGE = "もう一回チェックは今オフになっています。"
+RECHECK_NOT_NOW_MESSAGE = "もう一回チェックは、教え合いが終わってから答えてね。"
 
 
 def default_title(round_no: int) -> str:
@@ -194,6 +208,16 @@ class Room:
         self.sound_enabled = True  # sound effects on students' devices
         self.timer_auto_start = False
         self.timer_seconds = TIMER_DEFAULT_SECONDS
+        self.recheck_enabled = False  # もう一回チェック after teaching (opt-in)
+        self.avoid_repeat = False  # prefer new partners when matching (opt-in)
+        # How often each pair of students worked together in this session's archived
+        # rounds (for avoid_repeat). Cleared with the session (start / reset).
+        self.met: dict[matching.PairKey, int] = {}
+        # The round whose もう一回チェック stays open after ENDED: a class usually ends right
+        # after the last question's teaching, before anyone could answer it.
+        self.final_recheck_round: int | None = None
+        # Checked by the consumer before host.match (the store itself stays unthrottled).
+        self.match_bucket = TokenBucket(MATCH_BURST, MATCH_BURST_SECONDS, time.monotonic)
         # The teaching timer of the current groups (MATCHED only).
         self.timer: RunningTimer | None = None
         # Per-student archive of the current session (for downloads). Keyed by studentId.
@@ -237,6 +261,28 @@ class Room:
         if found is None:
             return frozenset((student_id,))
         return frozenset(m.student_id for m in found[1].group.members)
+
+    def help_order(self) -> dict[int, int]:
+        """groupNo → place in the teacher's queue (1 = next), oldest call first."""
+        calling = sorted(
+            (mg.help_called_at, index + 1)
+            for index, mg in enumerate(self.groups)
+            if mg.help_called_at is not None
+        )
+        return {group_no: place for place, (_, group_no) in enumerate(calling, start=1)}
+
+    def final_recheck_entry(self, student_id: str) -> RecordEntry | None:
+        """This student's record of the last question, if its もう一回チェック is still open."""
+        if (
+            self.status != Status.ENDED
+            or not self.recheck_enabled
+            or self.final_recheck_round is None
+        ):
+            return None
+        for entry in self.records.get(student_id, []):
+            if entry.round == self.final_recheck_round and entry.group_no is not None:
+                return entry
+        return None
 
     def group_member_ids(self, group_no: object) -> frozenset[str] | None:
         if isinstance(group_no, bool) or not isinstance(group_no, int):
@@ -319,8 +365,11 @@ class Room:
             ]
 
     def _chat_group(self, group_no: object) -> MatchedGroup:
+        return self._matched_group(group_no, CHAT_NOT_NOW_MESSAGE)
+
+    def _matched_group(self, group_no: object, not_now_message: str) -> MatchedGroup:
         if self.status != Status.MATCHED:
-            raise DomainError(ErrorCode.INVALID_STATE, CHAT_NOT_NOW_MESSAGE)
+            raise DomainError(ErrorCode.INVALID_STATE, not_now_message)
         if isinstance(group_no, bool) or not isinstance(group_no, int):
             raise DomainError(ErrorCode.INVALID_INPUT)
         if not 1 <= group_no <= len(self.groups):
@@ -405,6 +454,23 @@ class Room:
             self.group_size = size
             self._changed()
 
+    def set_recheck(self, enabled: bool) -> None:
+        if self.recheck_enabled != enabled:
+            self.recheck_enabled = enabled
+            self._changed()
+
+    def set_avoid_repeat(self, enabled: bool) -> None:
+        if self.avoid_repeat != enabled:
+            self.avoid_repeat = enabled
+            self._changed()
+
+    def resolve_help(self, group_no: object) -> None:
+        """The teacher answered a group's call (先生をよぶ). Resolving twice is a no-op."""
+        mg = self._matched_group(group_no, HELP_CALL_NOT_NOW_MESSAGE)
+        if mg.help_called_at is not None:
+            mg.help_called_at = None
+            self._changed()
+
     def set_sound(self, enabled: bool) -> None:
         if self.sound_enabled != enabled:
             self.sound_enabled = enabled
@@ -471,6 +537,8 @@ class Room:
         self.groups.clear()
         self.history.clear()
         self.records.clear()
+        self.met.clear()
+        self.final_recheck_round = None
         self.timer = None
         self.round = 1
         self.status = Status.ANSWERING
@@ -491,17 +559,34 @@ class Room:
         lists: dict[Choice, list[matching.Student]] = {"ok": [], "unsure": [], "help": []}
         for answer in self.answers.values():
             lists[answer.choice].append(matching.Student(answer.student_id, answer.name))
-        shuffled = (
-            matching.shuffle(lists["ok"], self._rng),
-            matching.shuffle(lists["unsure"], self._rng),
-            matching.shuffle(lists["help"], self._rng),
-        )
-        groups = (
-            matching.build_groups(*shuffled)
-            if self.group_size is None
-            else matching.build_sized_groups(*shuffled, self.group_size)
-        )
+        size = self.group_size
+
+        def build(
+            ok: list[matching.Student],
+            unsure: list[matching.Student],
+            help_: list[matching.Student],
+        ) -> list[matching.Group]:
+            if size is None:
+                return matching.build_groups(ok, unsure, help_)
+            return matching.build_sized_groups(ok, unsure, help_, size)
+
+        met = self._met_so_far()
+        if self.avoid_repeat and met:
+            # legacy: opt-in. Same grouping rules, but the shuffle with the fewest repeated
+            # partners wins (CLAUDE.md §6.2). Off → exactly the prototype's single shuffle.
+            groups = matching.build_avoiding_repeats(
+                lists["ok"], lists["unsure"], lists["help"], build, met, self._rng
+            )
+        else:
+            groups = build(
+                matching.shuffle(lists["ok"], self._rng),
+                matching.shuffle(lists["unsure"], self._rng),
+                matching.shuffle(lists["help"], self._rng),
+            )
         self.groups = [MatchedGroup(g) for g in groups]
+        # Rematch: teaching starts over, so the after-teaching answers start over too.
+        for answer in self.answers.values():
+            answer.recheck = None
         self.status = Status.MATCHED
         if self.timer_auto_start:
             # New groups → a fresh teaching time (a manually started timer survives a rematch).
@@ -509,6 +594,16 @@ class Room:
                 self._now_ms() + self.timer_seconds * 1000, self.timer_seconds
             )
         self._changed()
+
+    def _met_so_far(self) -> dict[matching.PairKey, int]:
+        """Pairs met in archived rounds, plus the current groups when rematching (組み直す
+        should not hand out the same partners again)."""
+        met = dict(self.met)
+        if self.status == Status.MATCHED:
+            for mg in self.groups:
+                for key in matching.pair_keys(mg.group):
+                    met[key] = met.get(key, 0) + 1
+        return met
 
     def next_round(self, raw_title: object, plan_item_id: object = None) -> None:
         """nextRound: ANSWERING/MATCHED → ANSWERING (round + 1)."""
@@ -529,6 +624,10 @@ class Room:
         """endSession: any state except ENDED → ENDED."""
         if self.status == Status.ENDED:
             return
+        self.final_recheck_round = None
+        if self.status == Status.MATCHED and self.answers and self.groups:
+            # Groups were formed for the last question: its もう一回チェック stays open.
+            self.final_recheck_round = self.round
         if self.status in (Status.ANSWERING, Status.MATCHED):
             self._archive_round()
         self.status = Status.ENDED
@@ -550,6 +649,8 @@ class Room:
         self.groups.clear()
         self.history.clear()
         self.records.clear()
+        self.met.clear()
+        self.final_recheck_round = None
         self.timer = None
         # The plan is the teacher's preparation: kept, but every question is "unasked" again.
         for entry in self.plan:
@@ -573,8 +674,18 @@ class Room:
                 else:
                     del self.records[student_id]
         counts: dict[Choice, int] = {"ok": 0, "unsure": 0, "help": 0}
+        rechecked = could_improve = improved = 0
         for answer in self.answers.values():
             counts[answer.choice] += 1
+            if answer.recheck is not None:
+                rechecked += 1
+                if answer.choice != "ok":
+                    could_improve += 1
+                    if _RANK[answer.recheck] > _RANK[answer.choice]:
+                        improved += 1
+        for mg in self.groups:
+            for key in matching.pair_keys(mg.group):
+                self.met[key] = self.met.get(key, 0) + 1
         answered_ids = set(self.answers)
         # Groups count only if they contain an answer of this round (as the prototype's
         # history rows were derived from answers).
@@ -605,6 +716,7 @@ class Room:
                     group_type=group_type,
                     role=role,
                     partners=partners,
+                    recheck=answer.recheck,
                 )
             )
         self.history.append(
@@ -617,6 +729,9 @@ class Room:
                 help=counts["help"],
                 groupCount=len(relevant),
                 doneCount=sum(1 for mg in relevant if mg.done),
+                rechecked=rechecked,
+                couldImprove=could_improve,
+                improved=improved,
             )
         )
 
@@ -663,6 +778,72 @@ class Room:
         _, mg = found
         if not mg.done:
             mg.done = True
+            # A finished group no longer needs the teacher to come over.
+            mg.help_called_at = None
+            self._changed()
+
+    def _final_recheck(self, student_id: str, choice: Choice) -> None:
+        """もう一回チェック for the last question after ENDED: updates the archive in place."""
+        entry = self.final_recheck_entry(student_id)
+        if entry is None:
+            raise DomainError(ErrorCode.INVALID_STATE, RECHECK_NOT_NOW_MESSAGE)
+        if entry.recheck == choice:
+            return
+        entry.recheck = choice
+        rechecked = could_improve = improved = 0
+        # The final round is the last one archived, so it is each student's last entry:
+        # O(students), not O(students × rounds), however often answers change.
+        for entries in self.records.values():
+            e = entries[-1] if entries else None
+            if e is None or e.round != entry.round or e.recheck is None:
+                continue
+            rechecked += 1
+            if e.choice != "ok":
+                could_improve += 1
+                if _RANK[e.recheck] > _RANK[e.choice]:
+                    improved += 1
+        for summary in self.history:
+            if summary["round"] == entry.round:
+                summary["rechecked"] = rechecked
+                summary["couldImprove"] = could_improve
+                summary["improved"] = improved
+        self._changed()
+
+    def call_teacher(self, student_id: str, active: bool) -> None:
+        """先生をよぶ / 取り消す for the caller's whole group (MATCHED only)."""
+        self._require_participant(student_id)
+        if self.status != Status.MATCHED:
+            raise DomainError(ErrorCode.INVALID_STATE, HELP_CALL_NOT_NOW_MESSAGE)
+        found = self.group_of(student_id)
+        if found is None:
+            raise DomainError(ErrorCode.INVALID_STATE, HELP_CALL_NOT_NOW_MESSAGE)
+        mg = found[1]
+        if active and mg.help_called_at is None:
+            # Keep the first call's time: the teacher sees calls in the order they came.
+            mg.help_called_at = self._now_ms()
+            self._changed()
+        elif not active and mg.help_called_at is not None:
+            mg.help_called_at = None
+            self._changed()
+
+    def recheck(self, student_id: str, choice: Choice) -> None:
+        """もう一回チェック: upsert the understanding after teaching.
+
+        Only while MATCHED, with the setting on, for a student who answered this round and
+        whose group has finished teaching (教え合い完了).
+        """
+        self._require_participant(student_id)
+        if not self.recheck_enabled:
+            raise DomainError(ErrorCode.INVALID_STATE, RECHECK_OFF_MESSAGE)
+        if self.status == Status.ENDED:
+            self._final_recheck(student_id, choice)
+            return
+        answer = self.answers.get(student_id)
+        found = self.group_of(student_id)
+        if self.status != Status.MATCHED or answer is None or found is None or not found[1].done:
+            raise DomainError(ErrorCode.INVALID_STATE, RECHECK_NOT_NOW_MESSAGE)
+        if answer.recheck != choice:
+            answer.recheck = choice
             self._changed()
 
 

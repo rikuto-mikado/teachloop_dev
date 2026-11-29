@@ -1,10 +1,10 @@
-import { AnimatePresence, m } from 'motion/react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Glyph } from '@/components/icons/Glyph';
 import type { GlyphName } from '@/components/icons/glyphs';
 import { Button } from '@/components/ui/Button';
 import { Card, SectionTitle } from '@/components/ui/Card';
-import { Segmented } from '@/components/ui/Segmented';
+import { CompactSelect } from '@/components/ui/CompactSelect';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { SwitchButton } from '@/components/ui/Switch';
 import { formatDuration } from '@/lib/countdown';
 import { cn } from '@/lib/cn';
@@ -12,7 +12,6 @@ import type { TeacherView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import type { BusyKey } from './HostConsole';
 import { upcoming } from './plan';
-import { DurationPicker } from './TimerControl';
 
 type Tone = 'brand' | 'help' | 'ok' | 'unsure' | 'neutral';
 
@@ -25,9 +24,9 @@ const TONES: Record<Tone, string> = {
 };
 
 /**
- * 授業の設定 (lobby): one compact row per setting — name, its current state in one line,
- * and the control. The longer explanation is one tap away (ⓘ), so the card stays short
- * on a phone and beside the waiting room on a laptop.
+ * 授業の設定 (lobby): one row per setting, all the same height — name, its state in one
+ * short line, and a single control. Explanations open in a floating bubble (ⓘ), so the
+ * card never grows and the whole lobby fits on one screen.
  */
 export function LessonSettings({
   view,
@@ -38,8 +37,13 @@ export function LessonSettings({
   onOpenPlan,
   onGroupSize,
   onToggleSound,
+  onToggleRecheck,
+  onToggleAvoidRepeat,
   planLocked = false,
+  className,
 }: {
+  onToggleRecheck: (enabled: boolean) => void;
+  onToggleAvoidRepeat: (enabled: boolean) => void;
   /** Demo: the plan is fixed. */
   planLocked?: boolean;
   view: TeacherView;
@@ -50,16 +54,18 @@ export function LessonSettings({
   onOpenPlan: () => void;
   onGroupSize: (size: number | null) => void;
   onToggleSound: (enabled: boolean) => void;
+  className?: string;
 }) {
   const s = hostCopy.settings;
   const { autoStart, seconds } = view.timerSettings;
   const queue = upcoming(view.plan);
   const next = queue[0];
+  const timerBusy = busy === 'host.set_timer';
 
   return (
-    <Card className="min-w-0 p-4 sm:p-5">
+    <Card className={cn('flex min-w-0 flex-col px-4 pt-4 pb-2 sm:px-5 sm:pt-4.5', className)}>
       <SectionTitle className="px-1 text-base">{s.title}</SectionTitle>
-      <div className="mt-2 divide-y divide-line">
+      <div className="mt-1 divide-y divide-line">
         <SettingRow
           icon="chat"
           tone="brand"
@@ -81,26 +87,53 @@ export function LessonSettings({
           icon="stopwatch"
           tone="help"
           title={hostCopy.timer.label}
-          status={autoStart ? s.timerOn(formatDuration(seconds)) : s.timerOff}
+          status={
+            autoStart ? (
+              <span className="inline-flex items-center gap-1.5">
+                {s.timerOnShort}
+                <CompactSelect
+                  label={hostCopy.timer.duration}
+                  value={String(seconds)}
+                  disabled={offline || timerBusy}
+                  onChange={(v) => onTimerSettings(true, Number(v))}
+                  options={hostCopy.timer.presets.map((p) => ({
+                    value: String(p),
+                    label: formatDuration(p),
+                  }))}
+                />
+              </span>
+            ) : (
+              s.timerOff
+            )
+          }
           info={hostCopy.timer.description}
           control={(labelId) => (
             <SwitchButton
               checked={autoStart}
               onChange={(on) => onTimerSettings(on, seconds)}
               labelledBy={labelId}
-              loading={busy === 'host.set_timer'}
+              loading={timerBusy}
               disabled={offline}
             />
           )}
-        >
-          {autoStart ? (
-            <DurationPicker
-              value={seconds}
-              disabled={offline || busy === 'host.set_timer'}
-              onChange={(next) => onTimerSettings(autoStart, next)}
+        />
+
+        <SettingRow
+          icon="recheck"
+          tone="brand"
+          title={hostCopy.recheck.label}
+          status={view.recheckEnabled ? s.recheckOn : s.recheckOff}
+          info={hostCopy.recheck.description}
+          control={(labelId) => (
+            <SwitchButton
+              checked={view.recheckEnabled}
+              onChange={onToggleRecheck}
+              labelledBy={labelId}
+              loading={busy === 'host.set_recheck'}
+              disabled={offline}
             />
-          ) : null}
-        </SettingRow>
+          )}
+        />
 
         <SettingRow
           icon="people"
@@ -108,15 +141,37 @@ export function LessonSettings({
           title={hostCopy.groupSize.label}
           status={view.groupSize === null ? s.sizeAuto : s.sizeFixed(view.groupSize)}
           info={hostCopy.groupSize.description}
-        >
-          <Segmented
-            label={hostCopy.groupSize.label}
-            options={hostCopy.groupSize.options}
-            value={view.groupSize}
-            onChange={onGroupSize}
-            disabled={offline || busy === 'host.set_group_size'}
-          />
-        </SettingRow>
+          control={() => (
+            <CompactSelect
+              label={hostCopy.groupSize.label}
+              value={view.groupSize === null ? '' : String(view.groupSize)}
+              disabled={offline || busy === 'host.set_group_size'}
+              onChange={(v) => onGroupSize(v === '' ? null : Number(v))}
+              options={hostCopy.groupSize.options.map((o) => ({
+                value: o.value === null ? '' : String(o.value),
+                label: o.label,
+              }))}
+              large
+            />
+          )}
+        />
+
+        <SettingRow
+          icon="freshPair"
+          tone="unsure"
+          title={hostCopy.avoidRepeat.label}
+          status={view.avoidRepeat ? s.avoidRepeatOn : s.avoidRepeatOff}
+          info={hostCopy.avoidRepeat.description}
+          control={(labelId) => (
+            <SwitchButton
+              checked={view.avoidRepeat}
+              onChange={onToggleAvoidRepeat}
+              labelledBy={labelId}
+              loading={busy === 'host.set_avoid_repeat'}
+              disabled={offline}
+            />
+          )}
+        />
 
         <SettingRow
           icon={view.soundEnabled ? 'soundOn' : 'soundOff'}
@@ -168,79 +223,45 @@ function SettingRow({
   badge,
   info,
   control,
-  children,
 }: {
   icon: GlyphName;
   tone: Tone;
   title: string;
-  status: string;
+  status: ReactNode;
   badge?: string;
   info: string;
   /** The control, given the id of the visible title (for aria-labelledby). */
-  control?: (labelId: string) => ReactNode;
-  /** Extra control under the row (e.g. a picker). */
-  children?: ReactNode;
+  control: (labelId: string) => ReactNode;
 }) {
   const labelId = useId();
-  const infoId = useId();
-  const [open, setOpen] = useState(false);
   return (
-    <div className="px-1 py-3">
-      <div className="flex items-center gap-3">
-        <span
-          className={cn('grid size-9 shrink-0 place-items-center rounded-full', TONES[tone])}
-          aria-hidden="true"
-        >
-          <Glyph name={icon} className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span id={labelId} className="text-[15px] leading-snug font-extrabold text-ink">
-              {title}
+    <div className="flex min-h-14 items-center gap-3 px-1 py-1.5">
+      <span
+        className={cn('grid size-8 shrink-0 place-items-center rounded-full', TONES[tone])}
+        aria-hidden="true"
+      >
+        <Glyph name={icon} className="size-[1.125rem]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-1">
+          <span id={labelId} className="truncate text-[15px] leading-snug font-extrabold text-ink">
+            {title}
+          </span>
+          {badge ? (
+            <span className="tnum shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-muted">
+              {badge}
             </span>
-            {badge ? (
-              <span className="tnum shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-muted">
-                {badge}
-              </span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setOpen((o) => !o)}
-              aria-expanded={open}
-              aria-controls={infoId}
-              aria-label={`${title}：${hostCopy.settings.more}`}
-              className={cn(
-                'grid size-6 shrink-0 place-items-center rounded-full transition-colors',
-                open ? 'text-brand' : 'text-faint hover:text-ink-2',
-              )}
-            >
-              <Glyph name="info" className="size-4" />
-            </button>
-          </div>
-          <p
-            className="line-clamp-2 text-[13px] leading-snug font-bold text-muted"
-            aria-live="polite"
-          >
-            {status}
-          </p>
+          ) : null}
+          <InfoTip label={`${title}：${hostCopy.settings.more}`}>{info}</InfoTip>
         </div>
-        {control ? <div className="shrink-0">{control(labelId)}</div> : null}
+        <div
+          className="flex min-h-6 min-w-0 items-center text-[13px] leading-snug font-bold text-muted"
+          aria-live="polite"
+        >
+          <span className="min-w-0 truncate">{status}</span>
+        </div>
       </div>
-      <AnimatePresence initial={false}>
-        {open ? (
-          <m.p
-            id={infoId}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden text-[13px] leading-relaxed text-muted sm:pl-12"
-          >
-            <span className="mt-2 block rounded-md bg-surface-2 px-3 py-2">{info}</span>
-          </m.p>
-        ) : null}
-      </AnimatePresence>
-      {children ? <div className="mt-2.5 sm:pl-12">{children}</div> : null}
+      <div className="shrink-0">{control(labelId)}</div>
     </div>
   );
 }
