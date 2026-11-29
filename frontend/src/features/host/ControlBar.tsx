@@ -198,15 +198,57 @@ export function ControlBar({
 
   const blocked = needsTitle && !lockedOut && !sendTitle;
 
+  // 終了 / リセット: rarely used, so they never push the primary CTA down. Wide: right of the
+  // title. Narrow (phones, the lobby column): a quiet row under the CTA.
+  const secondary = (where: 'top' | 'bottom') =>
+    view.status !== 'ENDED' ? (
+      <div
+        className={cn(
+          'flex flex-wrap gap-1.5',
+          where === 'top'
+            ? 'hidden @lg:flex'
+            : 'mt-3 justify-center border-t border-line/70 pt-3 @lg:hidden',
+        )}
+      >
+        <Button
+          size="sm"
+          variant="danger-soft"
+          loading={busy === 'host.end'}
+          disabled={disabled}
+          onClick={() =>
+            void act({ type: 'host.end' }, { confirm: { ...hostCopy.confirm.end, tone: 'danger' } })
+          }
+          icon={<Glyph name="flag" className="size-4" />}
+        >
+          {c.end}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          loading={busy === 'host.reset'}
+          disabled={disabled}
+          onClick={() =>
+            void act(
+              { type: 'host.reset' },
+              { confirm: { ...hostCopy.confirm.reset, tone: 'danger' } },
+            )
+          }
+          icon={<Glyph name="reset" className="size-4" />}
+        >
+          {c.reset}
+        </Button>
+      </div>
+    ) : null;
+
   return (
     // A container: the bar is full width in class, but shares the row with 授業の設定 in the
     // lobby, so its layout follows its own width rather than the window's.
-    <Card className="@container p-4 sm:px-6 sm:py-5">
+    <Card variant="glass" className="@container p-4 sm:px-6 sm:py-5">
       {/* Title + what to do next, with the rarely used actions on the right: one compact
           band, so the class (groups, stats) gets the screen. */}
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
-          <h1 className="text-xl font-extrabold tracking-tight text-balance break-all sm:text-2xl sm:leading-tight">
+          <h1 className="text-xl font-extrabold tracking-tight text-balance wrap-anywhere sm:text-2xl sm:leading-tight">
             {hostCopy.headerTitle(view.status, view.title)}
           </h1>
           <p id={hintId} className="mt-0.5 text-sm text-muted" aria-live="polite">
@@ -214,40 +256,7 @@ export function ControlBar({
           </p>
         </div>
         {/* In ENDED the primary CTA already is "reset" and "end" does not apply. */}
-        {view.status !== 'ENDED' ? (
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              size="sm"
-              variant="danger-soft"
-              loading={busy === 'host.end'}
-              disabled={disabled}
-              onClick={() =>
-                void act(
-                  { type: 'host.end' },
-                  { confirm: { ...hostCopy.confirm.end, tone: 'danger' } },
-                )
-              }
-              icon={<Glyph name="flag" className="size-4" />}
-            >
-              {c.end}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={busy === 'host.reset'}
-              disabled={disabled}
-              onClick={() =>
-                void act(
-                  { type: 'host.reset' },
-                  { confirm: { ...hostCopy.confirm.reset, tone: 'danger' } },
-                )
-              }
-              icon={<Glyph name="reset" className="size-4" />}
-            >
-              {c.reset}
-            </Button>
-          </div>
-        ) : null}
+        {secondary('top')}
       </div>
 
       <form
@@ -332,6 +341,7 @@ export function ControlBar({
           ) : null}
         </div>
       </form>
+      {secondary('bottom')}
     </Card>
   );
 }

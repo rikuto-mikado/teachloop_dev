@@ -1,7 +1,8 @@
 import { WS_BASE_URL } from '@/lib/config';
 import { RoomSocket } from '@/lib/socket';
 import type { Choice, Role, StudentAction, StudentView } from '@/types/protocol';
-import { REPLIES, scriptFor, TEACHER_REPLIES, timeline, type Line } from './demoScript';
+import type { Lang } from '@/lib/i18n';
+import { replies, scriptFor, timeline, type Line } from './demoScript';
 
 /**
  * Demo mode: simulated students that join the demo room over real WebSockets and play
@@ -10,18 +11,18 @@ import { REPLIES, scriptFor, TEACHER_REPLIES, timeline, type Line } from './demo
  */
 
 const BOTS = [
-  { name: 'あおい', skill: 0.85 },
-  { name: 'はると', skill: 0.3 },
-  { name: 'ゆい', skill: 0.7 },
-  { name: 'そうた', skill: 0.15 },
-  { name: 'ひなた', skill: 0.55 },
-  { name: 'れん', skill: 0.9 },
-  { name: 'さくら', skill: 0.4 },
-  { name: 'いつき', skill: 0.6 },
+  { name: 'あおい', en: 'Ava', skill: 0.85 },
+  { name: 'はると', en: 'Ben', skill: 0.3 },
+  { name: 'ゆい', en: 'Chloe', skill: 0.7 },
+  { name: 'そうた', en: 'Dan', skill: 0.15 },
+  { name: 'ひなた', en: 'Ella', skill: 0.55 },
+  { name: 'れん', en: 'Finn', skill: 0.9 },
+  { name: 'さくら', en: 'Grace', skill: 0.4 },
+  { name: 'いつき', en: 'Henry', skill: 0.6 },
 ] as const;
 
 export const DEMO_BOT_COUNT = BOTS.length;
-const BOT_NAMES = new Set<string>(BOTS.map((b) => b.name));
+const BOT_NAMES = new Set<string>(BOTS.flatMap((b) => [b.name, b.en]));
 
 /** `seed` is random per demo room, so nobody can guess (and impersonate) a bot's id. */
 export function demoStudentId(seed: string, index: number): string {
@@ -70,6 +71,7 @@ class DemoBot {
     seed: string,
     index: number,
     private readonly random: () => number,
+    private readonly lang: Lang,
   ) {
     const bot = BOTS[index] ?? BOTS[0];
     this.socket = new RoomSocket<StudentView>({
@@ -78,7 +80,7 @@ class DemoBot {
         type: 'hello',
         role: 'student',
         studentId: demoStudentId(seed, index),
-        name: bot.name,
+        name: lang === 'en' ? bot.en : bot.name,
       }),
       onState: (view) => this.onState(view, bot.skill),
       onConnection: () => undefined,
@@ -149,7 +151,11 @@ class DemoBot {
       this.clear();
       this.lastSeenMessage = Math.max(0, ...(info.chat ?? []).map((m) => m.id));
       const has = (line: Line) => bots.filter((m) => m.role === line.role).length > line.slot;
-      const lines = timeline(scriptFor(view.title, info.groupType === 'teach_pair'), key, has);
+      const lines = timeline(
+        scriptFor(view.title, info.groupType === 'teach_pair', this.lang),
+        key,
+        has,
+      );
       if (info.chat !== null && !info.done) {
         for (const line of lines) {
           if (line.role === me.role && line.slot === slotOf(me)) {
@@ -195,8 +201,8 @@ class DemoBot {
       this.lastSeenMessage = message.id;
       if (!leader || message.mine || message.deleted) continue;
       if (!message.fromTeacher && BOT_NAMES.has(message.name)) continue;
-      const pool = message.fromTeacher ? TEACHER_REPLIES : REPLIES;
-      const text = pool[Math.floor(this.random() * pool.length)] ?? pool[0];
+      const pool = replies(this.lang, message.fromTeacher);
+      const text = pool[Math.floor(this.random() * pool.length)] ?? pool[0] ?? '';
       this.later(between(2200, 4200, this.random), () => {
         this.send({ type: 'student.chat_send', text });
       });
@@ -208,6 +214,7 @@ class DemoBot {
 export function startDemoBots(
   roomCode: string,
   seed: string,
+  lang: Lang,
   random: () => number = Math.random,
 ): () => void {
   const bots: DemoBot[] = [];
@@ -216,7 +223,7 @@ export function startDemoBots(
     joins.push(
       setTimeout(
         () => {
-          const bot = new DemoBot(roomCode, seed, index, random);
+          const bot = new DemoBot(roomCode, seed, index, random, lang);
           bots.push(bot);
           bot.start();
         },

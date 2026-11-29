@@ -11,6 +11,7 @@ import {
   type ToastTone,
 } from './feedback-context';
 import { Modal } from './Modal';
+import { commonCopy } from '@/lib/commonCopy';
 
 interface ToastItem {
   id: number;
@@ -77,7 +78,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button ref={cancelRef} variant="secondary" onClick={() => settle(false)}>
-              {confirmState?.cancelLabel ?? 'キャンセル'}
+              {confirmState?.cancelLabel ?? commonCopy.cancel}
             </Button>
             <Button
               variant={confirmState?.tone === 'danger' ? 'danger' : 'primary'}
@@ -105,7 +106,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 exit={{ opacity: 0, y: 8, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 500, damping: 36 }}
                 className={cn(
-                  'pointer-events-auto flex max-w-[min(92vw,30rem)] items-start gap-2.5 rounded-lg bg-surface px-4 py-3 text-[15px] font-semibold text-ink shadow-pop ring-1 ring-line',
+                  'glass-strong pointer-events-auto flex max-w-[min(92vw,30rem)] items-start gap-2.5 rounded-lg px-4 py-3 text-[15px] font-semibold text-ink',
                 )}
               >
                 {TOAST_ICON[t.tone]}

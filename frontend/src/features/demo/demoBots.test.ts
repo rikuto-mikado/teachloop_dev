@@ -31,13 +31,16 @@ describe('demo bots', () => {
 
 describe('demo conversations', () => {
   it('keeps the fixed questions within the title limit', async () => {
-    const { DEMO_PLAN } = await import('./demoScript');
-    for (const q of DEMO_PLAN) expect(q.length).toBeLessThanOrEqual(40);
+    const { demoPlan } = await import('./demoScript');
+    for (const lang of ['ja', 'en'] as const) {
+      expect(demoPlan(lang)).toHaveLength(3);
+      for (const q of demoPlan(lang)) expect(q.length).toBeLessThanOrEqual(40);
+    }
   });
 
   it('times every line in order, the same for every bot, and skips missing speakers', async () => {
     const { scriptFor, timeline } = await import('./demoScript');
-    const lines = scriptFor('数学I 教科書p.42 問題5を解こう', true);
+    const lines = scriptFor('数学I 教科書p.42 問題5を解こう', true, 'ja');
     const all = timeline(lines, 'g1', () => true);
     expect(all.length).toBe(lines.length);
     const times = all.map((l) => l.at);
@@ -51,9 +54,27 @@ describe('demo conversations', () => {
 
   it('uses a matching script per question and a generic one otherwise', async () => {
     const { scriptFor } = await import('./demoScript');
-    expect(scriptFor('地震に備えて避難グッズをそろえる大切さを考えよう', true)[0]?.text).toContain(
-      '避難グッズ',
-    );
-    expect(scriptFor('自由な問題', false).length).toBeGreaterThan(2);
+    expect(
+      scriptFor('地震に備えて避難グッズをそろえる大切さを考えよう', true, 'ja')[0]?.text,
+    ).toContain('避難グッズ');
+    expect(scriptFor('自由な問題', false, 'ja').length).toBeGreaterThan(2);
+  });
+
+  it('follows the question’s language, whatever the UI language is', async () => {
+    const { demoPlan, scriptFor } = await import('./demoScript');
+    const [enFirst] = demoPlan('en');
+    expect(scriptFor(enFirst ?? '', true, 'ja')[0]?.text).toMatch(/part \(2\)/);
+    const [jaFirst] = demoPlan('ja');
+    expect(scriptFor(jaFirst ?? '', true, 'en')[0]?.text).toContain('問題5');
+    expect(scriptFor('Free question', true, 'en')[0]?.text).toMatch(/^[\x20-\x7e’]+$/);
+    // Same structure in both languages, so role slots line up for every group.
+    for (const [i, ja] of demoPlan('ja').entries()) {
+      const en = demoPlan('en')[i] ?? '';
+      for (const teaching of [true, false]) {
+        const a = scriptFor(ja, teaching, 'ja').map((l) => `${l.role}#${l.slot}`);
+        const b = scriptFor(en, teaching, 'en').map((l) => `${l.role}#${l.slot}`);
+        expect(b).toEqual(a);
+      }
+    }
   });
 });

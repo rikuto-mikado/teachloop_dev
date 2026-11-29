@@ -12,7 +12,10 @@ import { NameEntry } from '@/features/student/NameEntry';
 import { api, ApiError } from '@/lib/api';
 import { isRoomCode } from '@/lib/roomCode';
 import { storage } from '@/lib/storage';
-import { MAX_PARTICIPANTS } from '@/types/protocol';
+import { commonCopy } from '@/lib/commonCopy';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { joinCopy } from './copy';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
 
 const QrScanner = lazy(() =>
   import('../../components/QrScanner').then((m) => ({ default: m.QrScanner })),
@@ -20,11 +23,7 @@ const QrScanner = lazy(() =>
 
 type Phase = 'code' | 'checking' | 'name';
 
-const MESSAGES = {
-  notFound: '部屋が見つかりません。番号を確認してください。',
-  locked: '現在この部屋は入室が締め切られています。',
-  full: `この部屋は満員です（上限${MAX_PARTICIPANTS}人）。`,
-} as const;
+const MESSAGES = joinCopy;
 
 type PreflightOutcome =
   { kind: 'enter'; code: string } | { kind: 'name' } | { kind: 'error'; message: string };
@@ -107,12 +106,16 @@ export function JoinPage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="safe-px mx-auto flex w-full max-w-md items-center justify-between pt-5">
-        <Link to="/" className="rounded-md" aria-label="トップへもどる">
+        <Link to="/" className="rounded-md" aria-label={commonCopy.backHome}>
           <Logo />
         </Link>
+        <span className="flex items-center gap-2">
+          <ThemeSwitch />
+          <LanguageSwitch />
+        </span>
       </header>
       <main className="safe-px mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-        <Card className="overflow-hidden p-6 sm:p-8">
+        <Card variant="glass" className="overflow-hidden p-6 sm:p-8">
           <AnimatePresence mode="wait" initial={false}>
             {phase === 'name' ? (
               <m.div
@@ -131,7 +134,7 @@ export function JoinPage() {
                   className="-mt-2 mb-3 inline-flex items-center gap-1 rounded-sm px-1 py-1 text-sm font-bold text-muted hover:text-ink"
                 >
                   <ArrowLeft className="size-4" aria-hidden="true" />
-                  部屋番号 <span className="tnum">{code}</span>
+                  {joinCopy.roomCode} <span className="tnum">{code}</span>
                 </button>
                 <NameEntry initialName={storage.lastName()} onSubmit={join} />
               </m.div>
@@ -144,10 +147,8 @@ export function JoinPage() {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-col items-center text-center"
               >
-                <h1 className="text-2xl font-extrabold tracking-tight">部屋に参加する</h1>
-                <p className="mt-2 text-[15px] text-muted">
-                  先生から伝えられた6桁の部屋番号を入力してね
-                </p>
+                <h1 className="text-2xl font-extrabold tracking-tight">{joinCopy.title}</h1>
+                <p className="mt-2 text-[15px] text-muted">{joinCopy.sub}</p>
                 <div className="mt-7 w-full">
                   <CodeInput
                     value={code}
@@ -159,7 +160,7 @@ export function JoinPage() {
                     disabled={phase === 'checking'}
                     invalid={Boolean(error)}
                     autoFocus={!isRoomCode(deepLink)}
-                    label="部屋番号"
+                    label={joinCopy.roomCode}
                     describedBy={errorId}
                     id={codeInputId}
                   />
@@ -167,7 +168,7 @@ export function JoinPage() {
                 <div id={errorId} className="mt-3 min-h-6 text-sm font-bold" aria-live="polite">
                   {phase === 'checking' ? (
                     <span className="inline-flex items-center gap-2 text-muted">
-                      <Spinner /> 部屋を確認しています…
+                      <Spinner /> {joinCopy.checking}
                     </span>
                   ) : error ? (
                     <span role="alert" className="text-danger">
@@ -181,7 +182,7 @@ export function JoinPage() {
                   aria-hidden="true"
                 >
                   <span className="h-px flex-1 bg-line" />
-                  または
+                  {joinCopy.or}
                   <span className="h-px flex-1 bg-line" />
                 </div>
                 <Button
@@ -193,7 +194,7 @@ export function JoinPage() {
                   onClick={() => setScannerOpen(true)}
                   disabled={phase === 'checking'}
                 >
-                  QRコードを読み取る
+                  {joinCopy.scan}
                 </Button>
               </m.div>
             )}
@@ -204,18 +205,18 @@ export function JoinPage() {
       <Modal
         open={scannerOpen}
         onClose={() => closeScanner(false)}
-        title="QRコードを読み取る"
+        title={joinCopy.scan}
         size="sm"
         footer={
           <Button variant="secondary" onClick={() => closeScanner(true)}>
-            番号を入力する
+            {joinCopy.typeCode}
           </Button>
         }
       >
         <Suspense
           fallback={
             <div className="grid aspect-square place-items-center">
-              <Spinner className="text-3xl text-brand" label="読み込み中" />
+              <Spinner className="text-3xl text-brand" label={commonCopy.loading} />
             </div>
           }
         >

@@ -5,6 +5,7 @@ import { MoodFace } from '@/components/icons/Glyph';
 import { cn } from '@/lib/cn';
 import { CHOICES, type Choice } from '@/types/protocol';
 import { choiceCopy, studentCopy } from './copy';
+import { commonCopy } from '@/lib/commonCopy';
 
 const THEME: Record<Choice, string> = {
   ok: 'bg-ok-soft text-ok-ink ring-ok/35 hover:ring-ok focus-visible:ring-ok',
@@ -44,7 +45,7 @@ export function ChoicePick({
         <br />
         {c.sub[1]}
       </p>
-      <div className="mt-6 flex flex-col gap-3" role="group" aria-label="理解度">
+      <div className="mt-6 flex flex-col gap-3" role="group" aria-label={studentCopy.misc.choices}>
         {CHOICES.map((choice) => {
           const copy = choiceCopy[choice];
           const isSending = sending === choice;
@@ -72,7 +73,7 @@ export function ChoicePick({
               </span>
               <span className="ml-auto grid size-7 place-items-center">
                 {isSending ? (
-                  <Spinner className="text-xl" label="送信中" />
+                  <Spinner className="text-xl" label={commonCopy.sending} />
                 ) : isCurrent ? (
                   <Check className="size-6" strokeWidth={3} aria-hidden="true" />
                 ) : null}

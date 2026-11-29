@@ -7,6 +7,7 @@ import type { TeacherView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { formatRoomCode } from './logic';
 import { PrivateName } from './privacy';
+import { commonCopy } from '@/lib/commonCopy';
 
 /**
  * The waiting room: who is here, and how to get in (one card). On wide screens it sits
@@ -31,7 +32,7 @@ export function LobbyPanel({
   const empty = view.participants.length === 0;
 
   return (
-    <Card className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
+    <Card variant="glass" className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
       {/* Header: who is here (left) and how to get in (right). */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex items-center gap-3">
@@ -63,7 +64,9 @@ export function LobbyPanel({
         <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset sm:ml-auto sm:w-auto">
           <div className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[11px] font-bold text-muted">
-              {c.howToJoin}・{c.joinAt(host)}
+              {c.howToJoin}
+              {commonCopy.sep}
+              {c.joinAt(host)}
             </span>
             <span className="tnum block text-2xl font-extrabold tracking-[0.06em] whitespace-nowrap text-ink">
               {formatRoomCode(view.roomCode)}
@@ -96,7 +99,7 @@ export function LobbyPanel({
         ) : (
           <ul
             className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1"
-            aria-label="入室している生徒"
+            aria-label={hostCopy.misc.joinedStudents}
           >
             <AnimatePresence initial={false}>
               {view.participants.map((p) => (
@@ -116,7 +119,11 @@ export function LobbyPanel({
                 >
                   <span
                     className={cn('size-2 shrink-0 rounded-full', p.online ? 'bg-ok' : 'bg-none')}
-                    aria-label={p.online ? 'オンライン' : 'オフライン'}
+                    aria-label={
+                      p.online
+                        ? hostCopy.participantsModal.online
+                        : hostCopy.participantsModal.offline
+                    }
                     role="img"
                   />
                   <PrivateName className="min-w-0 truncate">{p.name}</PrivateName>

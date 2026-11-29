@@ -2,6 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { sound } from '@/lib/sound';
 import { Spinner } from './Spinner';
+import { commonCopy } from '@/lib/commonCopy';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'ok' | 'dark';
 type Size = 'sm' | 'md' | 'lg' | 'xl';
@@ -81,7 +82,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       </span>
       {loading ? (
         <span className="absolute inset-0 grid place-items-center">
-          <Spinner label="送信中" />
+          <Spinner label={commonCopy.sending} />
         </span>
       ) : null}
     </button>

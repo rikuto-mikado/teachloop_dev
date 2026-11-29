@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
 import { MessageScreen } from '@/components/MessageScreen';
 import { Button } from '@/components/ui/Button';
+import { landingCopy } from './copy';
 
 export function NotFoundPage() {
   const navigate = useNavigate();
@@ -8,11 +9,11 @@ export function NotFoundPage() {
     <MessageScreen
       icon="compass"
       tone="neutral"
-      title="ページが見つかりません"
-      body="URLが正しいか確認してください。"
+      title={landingCopy.notFound.title}
+      body={landingCopy.notFound.body}
       actions={
         <Button size="lg" onClick={() => void navigate('/')}>
-          トップへもどる
+          {landingCopy.notFound.home}
         </Button>
       }
     />

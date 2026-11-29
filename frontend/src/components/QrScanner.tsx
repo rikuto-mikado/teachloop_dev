@@ -2,6 +2,7 @@ import { CameraOff, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { extractRoomCode } from '@/lib/roomCode';
 import { Spinner } from './ui/Spinner';
+import { commonCopy } from '@/lib/commonCopy';
 
 interface DetectedBarcode {
   rawValue: string;
@@ -141,13 +142,11 @@ export function QrScanner({
         <CameraOff className="size-10 text-muted" aria-hidden="true" />
         <p className="font-bold text-ink">
           {phase === 'denied'
-            ? 'カメラを使えませんでした'
-            : 'この端末ではカメラ読み取りが使えません'}
+            ? commonCopy.scanner.deniedTitle
+            : commonCopy.scanner.unsupportedTitle}
         </p>
         <p className="text-sm leading-relaxed text-muted">
-          {phase === 'denied'
-            ? 'ブラウザの設定でカメラの使用を許可するか、スマホのカメラアプリでQRコードを読み取ってください。部屋番号を入力して参加することもできます。'
-            : 'スマホのカメラアプリでQRコードを読み取るか、部屋番号を入力して参加してください。'}
+          {phase === 'denied' ? commonCopy.scanner.deniedBody : commonCopy.scanner.unsupportedBody}
         </p>
       </div>
     );
@@ -161,7 +160,7 @@ export function QrScanner({
           className="size-full object-cover"
           playsInline
           muted
-          aria-label="カメラの映像"
+          aria-label={commonCopy.scanner.video}
         />
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="relative size-[68%] rounded-xl shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)] ring-4 ring-white/90">
@@ -173,14 +172,12 @@ export function QrScanner({
         </div>
         {phase === 'starting' ? (
           <div className="absolute inset-0 grid place-items-center text-white">
-            <Spinner className="text-3xl" label="カメラを起動中" />
+            <Spinner className="text-3xl" label={commonCopy.scanner.starting} />
           </div>
         ) : null}
       </div>
       <p className="text-center text-sm text-muted" aria-live="polite">
-        {foreign
-          ? 'TeachLoop の参加用QRコードではないようです。'
-          : '先生の画面のQRコードを枠の中に写してね'}
+        {foreign ? commonCopy.scanner.notOurs : commonCopy.scanner.aim}
       </p>
     </div>
   );

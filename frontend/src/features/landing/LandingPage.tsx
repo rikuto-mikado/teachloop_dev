@@ -10,11 +10,16 @@ import { Spinner } from '@/components/ui/Spinner';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { storage } from '@/lib/storage';
+import { landingCopy } from './copy';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { getLang } from '@/lib/i18n';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
 
 export function LandingPage() {
   const navigate = useNavigate();
   const { toast } = useFeedback();
   const [creating, setCreating] = useState<'room' | 'demo' | null>(null);
+  const c = landingCopy;
 
   const createRoom = async (demo: boolean) => {
     if (creating) return;
@@ -22,15 +27,13 @@ export function LandingPage() {
     try {
       const { roomCode, hostToken } = await api.createRoom();
       storage.setHostToken(roomCode, hostToken);
-      if (demo) storage.setDemo(roomCode, 'new');
+      if (demo) {
+        storage.setDemo(roomCode, 'new');
+        storage.setDemoLang(roomCode, getLang());
+      }
       void navigate(`/host/${roomCode}`);
     } catch (error) {
-      toast(
-        error instanceof ApiError
-          ? error.message
-          : '部屋を作成できませんでした。もう一度お試しください。',
-        'error',
-      );
+      toast(error instanceof ApiError ? error.message : landingCopy.createFailed, 'error');
       setCreating(null);
     }
   };
@@ -41,8 +44,12 @@ export function LandingPage() {
       {/* The first screen is exactly one viewport tall: everything above the footer's top
           border is visible without scrolling, and the footer starts right at the fold. */}
       <section className="flex min-h-svh flex-col">
-        <header className="safe-px mx-auto flex w-full max-w-6xl items-center pt-4 sm:pt-6 2xl:max-w-7xl">
+        <header className="safe-px mx-auto flex w-full max-w-6xl items-center justify-between gap-3 pt-4 sm:pt-6 2xl:max-w-7xl">
           <Logo />
+          <span className="flex items-center gap-2">
+            <ThemeSwitch className="size-8 sm:size-9" />
+            <LanguageSwitch className="h-8 sm:h-9" />
+          </span>
         </header>
 
         <main className="safe-px mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-[clamp(1rem,4.8svh,4rem)] py-[clamp(1rem,4svh,3.5rem)] lg:gap-[clamp(1.5rem,6svh,4.5rem)] 2xl:max-w-7xl">
@@ -56,23 +63,23 @@ export function LandingPage() {
                   <Glyph name="tap" className="size-4.5 sm:size-5 lg:size-[60%]" />
                 </span>
                 <span className="text-[15px] font-extrabold tracking-wide text-ink sm:text-lg lg:text-[clamp(1.125rem,2.7svh,1.5rem)]">
-                  <span className="text-brand">ポチッと</span>
+                  <span className="text-brand">{c.tagAccent}</span>
                   <span className="bg-[linear-gradient(transparent_60%,var(--color-brand-soft)_60%)] px-0.5">
-                    ミニ先生
+                    {c.tagMain}
                   </span>
                 </span>
               </p>
               <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs font-bold text-muted shadow-soft ring-1 ring-line sm:mb-4 [@media(max-height:700px)]:hidden [@media(max-height:800px)]:max-sm:hidden">
                 <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" />
-                アカウント登録なし・すぐに使えます
+                {c.noAccount}
               </p>
               <h1 className="text-[clamp(1.5rem,6.4vw,2rem)] leading-[1.3] font-extrabold tracking-tight sm:text-5xl sm:leading-[1.15] lg:text-[clamp(2.25rem,min(3.4vw,5.6svh),3rem)]">
-                「わかった」も「教えて」も、
+                {c.headline.top}
                 <br />
-                その場で見える。
+                {c.headline.bottom}
               </h1>
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-pretty text-muted sm:mt-4 sm:text-lg lg:mt-[clamp(1rem,2.6svh,1.75rem)] lg:max-w-2xl lg:text-[clamp(1rem,2.3svh,1.3rem)]">
-                生徒はワンタップで理解度を送るだけ。先生の画面にクラスの様子が集まり、教え合いのペアを一瞬でつくれます。
+                {c.lead}
               </p>
               <DemoLink
                 className="mt-[clamp(1rem,3svh,2rem)] hidden lg:inline-flex"
@@ -88,17 +95,17 @@ export function LandingPage() {
                 busy={creating === 'room'}
                 tone="brand"
                 icon={<Presentation className="size-6 sm:size-7" aria-hidden="true" />}
-                eyebrow="先生・進行役の方"
-                title="部屋を作成する"
-                body="部屋番号とQRコードを発行します。"
+                eyebrow={c.create.eyebrow}
+                title={c.create.title}
+                body={c.create.body}
               />
               <ActionCard
                 onClick={() => void navigate('/join')}
                 tone="ok"
                 icon={<DoorOpen className="size-6 sm:size-7" aria-hidden="true" />}
-                eyebrow="生徒の方"
-                title="部屋に参加する"
-                body="部屋番号の入力か、QRコードの読み取りで参加します。"
+                eyebrow={c.join.eyebrow}
+                title={c.join.title}
+                body={c.join.body}
               />
               <DemoLink
                 className="self-center sm:col-span-2 lg:hidden"
@@ -111,7 +118,7 @@ export function LandingPage() {
 
           <ol
             className="grid grid-cols-3 gap-2 text-sm sm:gap-3 lg:gap-4 [@media(max-height:560px)]:hidden"
-            aria-label="使い方"
+            aria-label={c.howTo}
           >
             <HowStep
               n={1}
@@ -122,22 +129,17 @@ export function LandingPage() {
                   <MoodFace mood="help" className="size-5 sm:size-6" />
                 </span>
               }
-              title="理解度をえらぶ"
-              shortTitle="えらぶ"
-              body="問題を解いたら、今の自分に近いものをタップ。"
+              {...c.steps.pick}
             />
             <HowStep
               n={2}
               art={<Glyph name="pair" className="size-5 text-ok sm:size-6" />}
-              title="ペアが自動で決まる"
-              shortTitle="ペアが決まる"
-              body="「わかった」と「教えてほしい」を先生がワンボタンでマッチング。"
+              {...c.steps.pair}
             />
             <HowStep
               n={3}
               art={<Glyph name="highFive" className="size-5 text-help sm:size-6" />}
-              title="教え合う"
-              body="終わったら完了ボタン。先生の画面にすぐ反映されます。"
+              {...c.steps.teach}
             />
           </ol>
         </main>
@@ -177,9 +179,9 @@ function DemoLink({
         )}
       </span>
       <span>
-        デモで試してみる
+        {landingCopy.demo}
         <span className="mt-0.5 hidden text-xs font-medium text-faint sm:block">
-          架空の生徒が自動で動くので、1人で流れを体験できます
+          {landingCopy.demoSub}
         </span>
       </span>
     </button>
@@ -211,11 +213,12 @@ function ActionCard({
       aria-busy={busy || undefined}
       className={cn(
         // Phone: one compact row (icon · text); larger screens: a roomy card.
-        'group relative flex min-h-[clamp(4.75rem,12.5svh,8.25rem)] items-center gap-4 rounded-xl p-4 text-left shadow-card ring-1 transition-[transform,box-shadow] duration-(--duration-base) ease-(--ease-out-soft) sm:items-start sm:p-6 lg:min-h-[clamp(8rem,23svh,15rem)] lg:items-center lg:gap-5 lg:px-[clamp(1.5rem,3svh,2.25rem)]',
-        'hover:-translate-y-0.5 hover:shadow-pop active:translate-y-0 active:scale-[0.99] disabled:cursor-wait',
+        'group relative flex min-h-[clamp(4.75rem,12.5svh,8.25rem)] items-center gap-4 rounded-xl p-4 text-left transition-[transform,box-shadow] duration-(--duration-base) ease-(--ease-out-soft) sm:items-start sm:p-6 lg:min-h-[clamp(8rem,23svh,15rem)] lg:items-center lg:gap-5 lg:px-[clamp(1.5rem,3svh,2.25rem)]',
+        'hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:cursor-wait',
         tone === 'brand'
-          ? 'bg-brand text-white ring-brand-strong/40 dark:text-canvas'
-          : 'bg-surface text-ink ring-line',
+          ? // Tinted glass: the brand colour, lit from the top-left, with a bright edge.
+            'bg-[linear-gradient(150deg,rgb(255_255_255/0.28),transparent_45%),linear-gradient(color-mix(in_oklab,var(--brand)_86%,transparent),color-mix(in_oklab,var(--brand)_86%,transparent))] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_18px_40px_-14px_color-mix(in_oklab,var(--brand)_70%,transparent)] ring-1 ring-white/15 backdrop-blur-xl backdrop-saturate-150 hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_26px_50px_-14px_color-mix(in_oklab,var(--brand)_75%,transparent)] dark:text-canvas'
+          : 'glass text-ink',
       )}
     >
       <span
@@ -224,7 +227,7 @@ function ActionCard({
           tone === 'brand' ? 'bg-white/15' : 'bg-ok-soft text-ok-ink',
         )}
       >
-        {busy ? <Spinner className="text-2xl" label="作成中" /> : icon}
+        {busy ? <Spinner className="text-2xl" label={landingCopy.create.busy} /> : icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn('text-xs font-bold', tone === 'brand' ? 'opacity-80' : 'text-muted')}>
@@ -265,7 +268,7 @@ function HowStep({
   body: string;
 }) {
   return (
-    <li className="flex min-h-[clamp(4.25rem,11.5svh,7.5rem)] flex-col justify-center rounded-lg bg-surface/70 p-2.5 ring-1 ring-line backdrop-blur-sm sm:justify-start sm:p-4 lg:min-h-[clamp(6rem,18svh,11rem)] lg:justify-center lg:p-[clamp(1rem,2.6svh,1.5rem)]">
+    <li className="glass flex min-h-[clamp(4.25rem,11.5svh,7.5rem)] flex-col justify-center rounded-lg p-2.5 sm:justify-start sm:p-4 lg:min-h-[clamp(6rem,18svh,11rem)] lg:justify-center lg:p-[clamp(1rem,2.6svh,1.5rem)]">
       {/* Phone: number + picture + title stacked in three narrow tiles (body on larger screens). */}
       <div className="flex flex-col items-start gap-1.5 font-extrabold text-ink sm:flex-row sm:items-center sm:gap-2">
         <span className="flex w-full items-center justify-between gap-2 sm:contents">

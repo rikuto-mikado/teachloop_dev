@@ -60,6 +60,7 @@ export function TimerControl({
     const warn = countdown !== null && !countdown.expired && countdown.remainingMs <= 30_000;
     return (
       <Card
+        variant="glass"
         className={cn(
           'p-3.5 transition-colors duration-(--duration-slow)',
           countdown?.expired
@@ -86,12 +87,27 @@ export function TimerControl({
           {countdown && !countdown.expired ? (
             <span className="text-xs font-bold text-muted">{t.remaining}</span>
           ) : null}
+          {/* Phones: the clock sits in this row, so the card stays one compact block. */}
+          {countdown && clock && !countdown.expired ? (
+            <span
+              className={cn(
+                'tnum text-3xl leading-none font-extrabold lg:hidden',
+                warn ? 'text-help-ink' : 'text-brand-ink',
+              )}
+              aria-hidden="true"
+            >
+              {clock}
+            </span>
+          ) : null}
         </div>
 
         {countdown && clock ? (
           <>
             <div
-              className="mt-2 flex items-end justify-between gap-3 px-0.5"
+              className={cn(
+                'mt-2 flex items-end justify-between gap-3 px-0.5',
+                !countdown.expired && 'max-lg:sr-only',
+              )}
               role="timer"
               aria-label={t.ariaRemaining(clock)}
             >
@@ -110,7 +126,7 @@ export function TimerControl({
                 </span>
               )}
             </div>
-            <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-surface/80">
+            <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-surface/80 max-lg:mt-2.5">
               <div
                 className={cn(
                   'absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-linear',
@@ -119,7 +135,7 @@ export function TimerControl({
                 style={{ width: `${countdown.fraction * 100}%` }}
               />
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 max-lg:mt-2.5">
               <Button
                 size="sm"
                 variant="secondary"

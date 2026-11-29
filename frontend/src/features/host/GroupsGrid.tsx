@@ -49,14 +49,16 @@ export function GroupsGrid({
   // 先生をよぶ: place in the queue, oldest call first.
   const callOrder = new Map(openCalls(view.groups).map((group, i) => [group.groupNo, i + 1]));
   return (
-    <Card className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
+    <Card variant="glass" className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <SectionTitle className="mr-auto">
           <Glyph name="pair" className="size-6 text-ok" />
           {g.title}
         </SectionTitle>
+        {/* Phones: title + settings on the first line, the progress chips on the next. */}
+        <span className="order-2 basis-full sm:hidden" aria-hidden="true" />
         <span
-          className="tnum inline-flex items-center gap-1.5 rounded-full bg-ok-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-ok-ink"
+          className="tnum order-3 inline-flex items-center gap-1.5 rounded-full bg-ok-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-ok-ink sm:order-none"
           aria-live="polite"
         >
           <Glyph name="check" className="size-4" />
@@ -64,7 +66,7 @@ export function GroupsGrid({
         </span>
         {recheck && recheck.asked > 0 ? (
           <span
-            className="tnum inline-flex animate-pop-in items-center gap-1.5 rounded-full bg-brand-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-brand-ink"
+            className="tnum order-3 inline-flex animate-pop-in items-center gap-1.5 rounded-full bg-brand-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-brand-ink sm:order-none"
             aria-label={hostCopy.recheck.progressAria(recheck.answered, recheck.asked)}
           >
             <Glyph name="recheck" className="size-4" />
@@ -72,6 +74,7 @@ export function GroupsGrid({
           </span>
         ) : null}
         <GroupOptions
+          className="order-1 sm:order-none"
           view={view}
           offline={offline}
           onGroupSize={onGroupSize}
@@ -98,7 +101,7 @@ export function GroupsGrid({
                     ? // Called: the border breathes orange (outline colour only), the card
                       // keeps its size, so nothing else in the grid moves.
                       'animate-call-glow bg-help-soft/60 ring-transparent outline-[3px] outline-offset-[-3px] outline-help outline-solid'
-                    : 'bg-surface-2/60 ring-line',
+                    : 'bg-surface shadow-soft ring-line',
               )}
             >
               <h3
@@ -140,7 +143,7 @@ export function GroupsGrid({
                 {group.members.map((member, i) => (
                   <li
                     key={`${member.name}-${i}`}
-                    className="flex items-center justify-between gap-2 rounded-sm bg-surface px-3 py-1.5 text-[15px] font-bold shadow-soft"
+                    className="flex items-center justify-between gap-2 rounded-sm bg-surface-2 px-3 py-1.5 text-[15px] font-bold"
                   >
                     <PrivateName className="min-w-0 flex-1 truncate">{member.name}</PrivateName>
                     <span
@@ -203,6 +206,7 @@ function RecheckMark({ member }: { member: GroupMemberView }) {
 
 /** Matching options while groups are formed, in a floating panel (the header stays one line). */
 function GroupOptions({
+  className,
   view,
   offline,
   onGroupSize,
@@ -212,6 +216,7 @@ function GroupOptions({
   onToggleChat,
   chatBusy,
 }: {
+  className?: string;
   view: TeacherView;
   offline: boolean;
   onGroupSize: (size: number | null) => void;
@@ -231,10 +236,13 @@ function GroupOptions({
         <button
           type="button"
           {...props}
-          className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink"
+          className={cn(
+            'inline-flex h-9 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink',
+            className,
+          )}
         >
           <Glyph name="people" className="size-4.5 text-unsure" />
-          {o.title}
+          <span className="max-sm:sr-only">{o.title}</span>
           <span className="hidden font-bold text-muted 2xl:inline">
             {o.summary(hostCopy.groupSize.short(view.groupSize), view.chatEnabled)}
           </span>

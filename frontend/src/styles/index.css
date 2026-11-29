@@ -1,5 +1,17 @@
 @import 'tailwindcss';
 
+/* `dark:` follows the chosen theme: an explicit data-theme wins, else the device setting. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
 /*
  * Design tokens. Every color, radius, shadow and duration used by components lives here.
  * Semantic hues come from the prototype palette: ok/teach = green, unsure/share = blue,
@@ -50,10 +62,34 @@
   --ring: #6366f1;
   --scrim: rgb(16 24 40 / 0.55);
   --shadow-color: 220 40% 20%;
+
+  /* Frosted glass (panels, chrome, floating layers). Opaque enough that text keeps AA
+     contrast on any backdrop; the aurora behind gives it something to frost. */
+  --glass-bg: rgb(255 255 255 / 0.66);
+  --glass-bg-strong: rgb(255 255 255 / 0.82);
+  --glass-sheen: rgb(255 255 255 / 0.7);
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-line: rgb(16 24 40 / 0.07);
+  --aurora-a: rgb(99 102 241 / 0.2);
+  --aurora-b: rgb(52 192 106 / 0.15);
+  --aurora-c: rgb(26 115 232 / 0.13);
+  --aurora-d: rgb(227 116 0 / 0.09);
 }
 
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Dark theme: follows the device unless the person picked one (`data-theme` on <html>,
+   set by lib/theme.ts and by the inline script in index.html before first paint). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --canvas: #0b1020;
     --surface: #121a2c;
     --surface-2: #182136;
@@ -96,7 +132,72 @@
     --ring: #a5b4fc;
     --scrim: rgb(2 6 18 / 0.7);
     --shadow-color: 225 60% 2%;
+
+    --glass-bg: rgb(18 26 44 / 0.6);
+    --glass-bg-strong: rgb(18 26 44 / 0.82);
+    --glass-sheen: rgb(255 255 255 / 0.07);
+    --glass-edge: rgb(255 255 255 / 0.1);
+    --glass-line: rgb(255 255 255 / 0.06);
+    --aurora-a: rgb(129 140 248 / 0.16);
+    --aurora-b: rgb(52 192 106 / 0.08);
+    --aurora-c: rgb(91 156 245 / 0.09);
+    --aurora-d: rgb(245 158 11 / 0.05);
   }
+}
+
+:root[data-theme='dark'] {
+  --canvas: #0b1020;
+  --surface: #121a2c;
+  --surface-2: #182136;
+  --surface-3: #212b43;
+  --line: #26304a;
+  --line-strong: #34405e;
+  --ink: #eef1f8;
+  --ink-2: #c9d0de;
+  --muted: #9aa5ba;
+  --faint: #6f7a91;
+
+  --brand: #818cf8;
+  --brand-strong: #a5b4fc;
+  --brand-soft: #1f2250;
+  --brand-ink: #c7d2fe;
+
+  --ok: #34c06a;
+  --ok-strong: #5ad38a;
+  --ok-soft: #10301d;
+  --ok-ink: #8fe3ad;
+
+  --unsure: #5b9cf5;
+  --unsure-strong: #8ab8fa;
+  --unsure-soft: #10264a;
+  --unsure-ink: #a9c9fb;
+
+  --help: #f59e0b;
+  --help-strong: #fbbf24;
+  --help-soft: #3a2508;
+  --help-ink: #fcd38a;
+
+  --none: #5d6884;
+  --none-soft: #1b2338;
+
+  --danger: #f2706b;
+  --danger-strong: #f8a29e;
+  --danger-soft: #3b1414;
+  --danger-ink: #fbb4b0;
+
+  --ring: #a5b4fc;
+  --scrim: rgb(2 6 18 / 0.7);
+  --shadow-color: 225 60% 2%;
+
+  --glass-bg: rgb(18 26 44 / 0.6);
+  --glass-bg-strong: rgb(18 26 44 / 0.82);
+  --glass-sheen: rgb(255 255 255 / 0.07);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-line: rgb(255 255 255 / 0.06);
+  --aurora-a: rgb(129 140 248 / 0.16);
+  --aurora-b: rgb(52 192 106 / 0.08);
+  --aurora-c: rgb(91 156 245 / 0.09);
+  --aurora-d: rgb(245 158 11 / 0.05);
 }
 
 @theme inline {
@@ -352,9 +453,91 @@
   [role='button'] {
     touch-action: manipulation;
   }
+  /* No lone last characters (「見せ合お / う」): headings and short copy wrap evenly. */
+  p,
+  li,
+  h1,
+  h2,
+  h3,
+  label {
+    text-wrap: pretty;
+  }
   ::selection {
     background: var(--brand-soft);
     color: var(--brand-ink);
+  }
+}
+
+@layer components {
+  /*
+   * Frosted glass. Used for containers and chrome only (panels, headers, sidebars,
+   * floating layers); what people read — group cards, stats tiles, names, tables —
+   * stays on solid surfaces inside them, so legibility never depends on the backdrop.
+   * The edge is drawn with inset shadows (no border), so switching never moves layout.
+   */
+  .glass,
+  .glass-strong,
+  .glass-bar {
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+  }
+  .glass {
+    background: linear-gradient(165deg, var(--glass-sheen), transparent 42%), var(--glass-bg);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-edge),
+      inset 0 0 0 1px var(--glass-line),
+      var(--shadow-card);
+  }
+  /* Floating layers (popovers, menus, dialogs, sheets): more opaque, deeper shadow. */
+  .glass-strong {
+    background:
+      linear-gradient(165deg, var(--glass-sheen), transparent 38%), var(--glass-bg-strong);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-edge),
+      inset 0 0 0 1px var(--glass-line),
+      var(--shadow-pop);
+  }
+  /* Sticky bars (header, footer): a flat frosted band. */
+  .glass-bar {
+    background: var(--glass-bg-strong);
+  }
+
+  /* Accessibility / capability fallbacks: plain solid surfaces. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-strong,
+    .glass-bar {
+      background: var(--surface);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass,
+    .glass-strong,
+    .glass-bar {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: var(--surface);
+    }
+  }
+  @media print {
+    .glass,
+    .glass-strong,
+    .glass-bar {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: #fff;
+      box-shadow: none;
+    }
+  }
+
+  /* The app-wide backdrop: soft colour pools (static gradients — no blur filter, no
+     animation, so it costs nothing on a student's phone). */
+  .aurora {
+    background:
+      radial-gradient(60rem 40rem at -10% -10%, var(--aurora-a), transparent 60%),
+      radial-gradient(50rem 36rem at 110% 0%, var(--aurora-c), transparent 60%),
+      radial-gradient(56rem 40rem at 100% 110%, var(--aurora-b), transparent 60%),
+      radial-gradient(40rem 30rem at 10% 105%, var(--aurora-d), transparent 60%);
   }
 }
 

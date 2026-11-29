@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 import type { GroupView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { groupLabel } from './logic';
+import { commonCopy } from '@/lib/commonCopy';
 
 /**
  * 先生をよぶ as a queue, in the sidebar while groups are teaching: oldest call first, the
@@ -35,6 +36,7 @@ export function HelpCalls({
   const active = calls.length > 0;
   return (
     <Card
+      variant="glass"
       className={cn(
         'flex min-h-0 flex-col p-3.5 transition-colors duration-(--duration-slow) print:hidden',
         active && 'bg-help-soft ring-2 ring-help/55',
@@ -85,7 +87,7 @@ export function HelpCalls({
         <ol
           // The bottom edge fades out, so a longer queue reads as "there is more below";
           // the extra bottom padding lets the last call scroll fully clear of the fade.
-          className="mt-1 flex min-h-0 flex-col gap-2 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] px-0.5 pt-3 pb-5"
+          className="mt-1 flex min-h-0 flex-col gap-2 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] px-0.5 pt-3 pb-5 max-lg:[mask-image:none] max-lg:pb-0.5"
         >
           <AnimatePresence initial={false}>
             {calls.map((group, i) => {
@@ -112,7 +114,7 @@ export function HelpCalls({
                   <button
                     type="button"
                     onClick={() => onJump(group.groupNo)}
-                    aria-label={`${c.order(i + 1)}：${c.jump(label)}`}
+                    aria-label={`${c.order(i + 1)}${commonCopy.colon}${c.jump(label)}`}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-surface-2"
                   >
                     <span
@@ -124,7 +126,9 @@ export function HelpCalls({
                       )}
                     >
                       <span className="text-lg leading-none">{i + 1}</span>
-                      <span className="text-[9px] leading-none font-extrabold">番目</span>
+                      <span className="text-[9px] leading-none font-extrabold">
+                        {hostCopy.misc.orderSuffix(i + 1)}
+                      </span>
                     </span>
                     {group.groupType !== 'all_help' ? (
                       <GroupMarkBadge groupNo={group.groupNo} size="sm" />

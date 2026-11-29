@@ -1,5 +1,6 @@
 import { cn } from '@/lib/cn';
 import { groupMark, MARK_CLASSES } from '@/lib/groupMark';
+import { commonCopy } from '@/lib/commonCopy';
 
 const SIZES = {
   sm: 'size-7 rounded-[9px] text-sm',
@@ -22,7 +23,7 @@ export function GroupMarkBadge({
   return (
     <span
       role="img"
-      aria-label={`目印 ${mark.label}`}
+      aria-label={commonCopy.markAria(mark.label)}
       title={mark.label}
       className={cn(
         'tnum inline-grid shrink-0 place-items-center leading-none font-black shadow-soft select-none',

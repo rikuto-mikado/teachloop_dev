@@ -1,5 +1,6 @@
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { LogoMark, Wordmark } from '@/components/Logo';
+import { landingCopy } from './copy';
 
 const GITHUB_USER = 'rikuto-mikado';
 const GITHUB_URL = `https://github.com/${GITHUB_USER}`;
@@ -17,19 +18,17 @@ function GitHubMark({ className }: { className?: string }) {
 export function LandingFooter() {
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-auto border-t border-line/80 bg-surface/50 backdrop-blur-sm">
+    <footer className="glass-bar mt-auto border-t border-line/80">
       <div className="safe-px mx-auto flex w-full max-w-5xl flex-col gap-6 pt-8 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-md">
           <div className="flex items-center gap-2">
             <LogoMark className="size-6" />
             <Wordmark />
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            授業中の「わかった」と「教えて」をつなぐ、理解度チェック＆教え合いアプリ。
-          </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{landingCopy.footer.product}</p>
           <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-faint">
             <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            部屋は授業のあいだだけ使えます。記録は部屋を閉じるか、12時間たつと自動で消えます。
+            {landingCopy.footer.privacy}
           </p>
         </div>
 
@@ -37,7 +36,7 @@ export function LandingFooter() {
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`制作者 ${GITHUB_USER} の GitHub（新しいタブで開きます）`}
+          aria-label={landingCopy.footer.github(GITHUB_USER)}
           className="group inline-flex items-center gap-3 self-start rounded-lg bg-surface py-2.5 pr-3.5 pl-2.5 shadow-soft ring-1 ring-line transition-[box-shadow,transform] duration-(--duration-base) ease-(--ease-out-soft) hover:-translate-y-0.5 hover:shadow-card hover:ring-line-strong active:translate-y-0"
         >
           <span className="grid size-9 place-items-center rounded-md bg-ink text-canvas">

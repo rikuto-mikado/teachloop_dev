@@ -10,6 +10,13 @@
     <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply a saved light/dark choice before first paint (lib/theme.ts keeps it in sync).
+      try {
+        var t = localStorage.getItem('teachloop.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,7 +28,10 @@
   </head>
   <body>
     <div id="root"></div>
-    <noscript>このアプリを使うには JavaScript を有効にしてください。</noscript>
+    <noscript
+      >このアプリを使うには JavaScript を有効にしてください。 / Please enable JavaScript to use this
+      app.</noscript
+    >
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

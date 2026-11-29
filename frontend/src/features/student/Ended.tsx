@@ -10,6 +10,7 @@ import type { Choice, RecordRow } from '@/types/protocol';
 import { choiceCopy, recheckCopy, studentCopy } from './copy';
 import { recordLine } from './logic';
 import { Recheck } from './Recheck';
+import { commonCopy } from '@/lib/commonCopy';
 
 const CHOICE_PILL: Record<Choice, string> = {
   ok: 'bg-ok-soft text-ok-ink',
@@ -111,7 +112,7 @@ export function Ended({
                 style={{ animationDelay: `${i * 60}ms` }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 font-extrabold break-all text-ink">{row.title}</p>
+                  <p className="min-w-0 font-extrabold wrap-anywhere text-ink">{row.title}</p>
                   {row.groupNo !== null && row.groupType !== 'all_help' ? (
                     <GroupMarkBadge groupNo={row.groupNo} size="sm" />
                   ) : null}
@@ -137,13 +138,16 @@ export function Ended({
                           CHOICE_PILL[row.recheck],
                         )}
                       >
-                        <span className="sr-only">{r.after}：</span>
+                        <span className="sr-only">
+                          {r.after}
+                          {commonCopy.colon}
+                        </span>
                         <MoodFace mood={row.recheck} className="mr-1" />
                         {recheckCopy[row.recheck].label}
                       </span>
                     </>
                   ) : null}
-                  <span className="min-w-0 text-sm font-bold break-all text-muted">
+                  <span className="min-w-0 text-sm font-bold wrap-anywhere text-muted">
                     {recordLine(row)}
                   </span>
                 </div>

@@ -3,6 +3,7 @@ import { Glyph } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { studentCopy } from './copy';
+import { commonCopy } from '@/lib/commonCopy';
 
 /**
  * 先生をよぶ: one call per group. Any member can ring or cancel it, and every member
@@ -45,7 +46,7 @@ export function HelpCall({
             >
               <span className="tnum text-2xl leading-none font-black">{order}</span>
               <span className="mt-0.5 text-[10px] leading-none font-extrabold">
-                {c.orderSuffix}
+                {c.orderSuffix(order)}
               </span>
             </span>
           ) : (
@@ -66,7 +67,7 @@ export function HelpCall({
             aria-label={c.cancelAria}
             className="grid h-11 min-w-16 shrink-0 place-items-center rounded-md px-3 text-sm font-extrabold transition-colors hover:bg-surface/70 disabled:opacity-60"
           >
-            {sending ? <Spinner label="送信中" /> : c.cancel}
+            {sending ? <Spinner label={commonCopy.sending} /> : c.cancel}
           </button>
         </m.div>
       ) : (

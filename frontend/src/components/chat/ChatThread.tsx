@@ -131,7 +131,7 @@ export function ChatThread({
                         type="button"
                         onClick={() => onDelete(m)}
                         className="grid size-7 shrink-0 place-items-center rounded-full text-faint transition-[color,background-color,opacity] hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100"
-                        aria-label={`「${m.text}」を削除`}
+                        aria-label={chatCopy.deleteAria(m.text)}
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
                       </button>

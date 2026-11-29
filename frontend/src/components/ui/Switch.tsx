@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Spinner } from './Spinner';
+import { commonCopy } from '@/lib/commonCopy';
 
 /** Accessible on/off switch (role="switch") with a label and optional description. */
 export function Switch({
@@ -102,7 +103,7 @@ export function SwitchButton({
       >
         {loading ? <Spinner className="text-[10px] text-muted" /> : null}
       </span>
-      <span className="sr-only">{checked ? 'オン' : 'オフ'}</span>
+      <span className="sr-only">{checked ? commonCopy.on : commonCopy.off}</span>
     </button>
   );
 }

@@ -1,10 +1,15 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { setLang } from '@/lib/i18n';
+
+// The UI is Japanese first; jsdom reports en-US, so pin the language for the tests.
+setLang('ja', false);
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  setLang('ja', false);
 });
 
 // jsdom has no matchMedia; behave like a desktop with a mouse.

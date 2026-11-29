@@ -81,7 +81,7 @@ export function Menu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14 }}
-            className="absolute top-full right-0 z-30 mt-2 min-w-52 origin-top-right rounded-md bg-surface p-1.5 shadow-pop ring-1 ring-line"
+            className="glass-strong absolute top-full right-0 z-30 mt-2 min-w-52 origin-top-right rounded-md p-1.5"
           >
             {items.map((item) => (
               <button

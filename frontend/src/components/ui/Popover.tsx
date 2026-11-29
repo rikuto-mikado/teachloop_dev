@@ -125,10 +125,7 @@ export function Popover({
                 left: pos?.left ?? -9999,
                 width: `min(${width}px, calc(100vw - ${MARGIN * 2}px))`,
               }}
-              className={cn(
-                'fixed z-50 rounded-xl bg-surface p-3 shadow-pop ring-1 ring-line',
-                className,
-              )}
+              className={cn('glass-strong fixed z-50 rounded-xl p-3', className)}
             >
               {typeof children === 'function' ? children(close) : children}
             </m.div>

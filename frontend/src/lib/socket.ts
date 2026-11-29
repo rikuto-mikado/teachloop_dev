@@ -5,6 +5,7 @@ import {
   type HelloMessage,
   type ServerMessage,
 } from '@/types/protocol';
+import { commonCopy, localizeServerMessage } from './commonCopy';
 
 /**
  * WebSocket manager (CLAUDE.md §7.5):
@@ -34,10 +35,6 @@ export class RequestError extends Error {
     this.code = code;
   }
 }
-
-export const OFFLINE_MESSAGE =
-  '通信が切れています。再接続するまで少し待ってから、もう一度お試しください。';
-const TIMEOUT_MESSAGE = '応答がありませんでした。もう一度お試しください。';
 
 export interface RoomSocketOptions<V> {
   url: string;
@@ -92,7 +89,7 @@ export function parseServerMessage(raw: unknown): ServerMessage<unknown> | null 
         ? {
             type: 'error',
             code: data.code as ErrorCode,
-            message: data.message,
+            message: localizeServerMessage(data.code, data.message),
             ...(typeof data.reqId === 'string' ? { reqId: data.reqId } : {}),
           }
         : null;
@@ -157,7 +154,7 @@ export class RoomSocket<V> {
     window.removeEventListener('online', this.handleWake);
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.clearTimers();
-    this.rejectAll(new RequestError('OFFLINE', OFFLINE_MESSAGE));
+    this.rejectAll(new RequestError('OFFLINE', commonCopy.offline));
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -177,7 +174,7 @@ export class RoomSocket<V> {
   /** Send an action; resolves on `ack`, rejects with a RequestError on `error`/timeout. */
   request(action: ClientAction): Promise<void> {
     if (!this.ws || this.state !== 'open') {
-      return Promise.reject(new RequestError('OFFLINE', OFFLINE_MESSAGE));
+      return Promise.reject(new RequestError('OFFLINE', commonCopy.offline));
     }
     this.reqSeq += 1;
     const reqId = `r${this.reqSeq.toString(36)}`;
@@ -185,7 +182,7 @@ export class RoomSocket<V> {
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(reqId);
-        reject(new RequestError('TIMEOUT', TIMEOUT_MESSAGE));
+        reject(new RequestError('TIMEOUT', commonCopy.timeout));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(reqId, { resolve, reject, timer });
       ws.send(JSON.stringify({ ...action, reqId }));
@@ -288,7 +285,7 @@ export class RoomSocket<V> {
     if (ws !== this.ws) return;
     this.ws = null;
     this.stopHeartbeat();
-    this.rejectAll(new RequestError('OFFLINE', OFFLINE_MESSAGE));
+    this.rejectAll(new RequestError('OFFLINE', commonCopy.offline));
     if (this.stopped || this.state === 'terminal') return;
 
     const err = this.helloError;

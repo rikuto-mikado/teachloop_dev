@@ -57,9 +57,10 @@ export function matchHeadline(info: MatchInfo): string {
 
 /** Partner role label derived from partner role × my role (prototype renderMatchView). */
 export function partnerRoleLabel(partnerRole: Role, myRole: Role): string {
-  if (partnerRole === 'teach') return myRole === 'teach' ? 'いっしょに教える人' : '教えてくれる人';
-  if (partnerRole === 'learn') return myRole === 'learn' ? 'いっしょに教わる人' : '教えてあげる人';
-  return 'いっしょに確認する人';
+  const c = studentCopy.match.partnerRole;
+  if (partnerRole === 'teach') return myRole === 'teach' ? c.teachMine : c.teach;
+  if (partnerRole === 'learn') return myRole === 'learn' ? c.learnMine : c.learn;
+  return c.share;
 }
 
 /** Client-side name cleaning (UX only; the server is authoritative). */
@@ -76,5 +77,5 @@ export function recordLine(row: RecordRow): string {
   const c = studentCopy.record;
   if (row.groupType === 'all_help') return c.classWide;
   if (row.groupNo === null || row.partners.length === 0 || row.role === null) return c.alone;
-  return `${studentCopy.match.group}${row.groupNo}・${c.with(row.partners)}${c.roleDone[row.role]}`;
+  return c.line(row.groupNo, row.partners, row.role);
 }

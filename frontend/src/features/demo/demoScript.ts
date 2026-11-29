@@ -1,3 +1,4 @@
+import type { Lang } from '@/lib/i18n';
 import type { Role } from '@/types/protocol';
 
 /**
@@ -7,11 +8,22 @@ import type { Role } from '@/types/protocol';
  * computed deterministically, so independent bots still talk in the right order.
  */
 
-export const DEMO_PLAN = [
+const DEMO_PLAN_JA = [
   '数学I 教科書p.42 問題5を解こう',
   '地震に備えて避難グッズをそろえる大切さを考えよう',
   '現代文 p.118 筆者の心理描写の一文を探そう',
 ] as const;
+
+const DEMO_PLAN_EN = [
+  'Math: textbook p.42, solve problem 5',
+  'Why an earthquake emergency kit matters',
+  'Reading p.118: a line showing feelings',
+] as const;
+
+/** The three fixed demo questions, in the demo's language. */
+export function demoPlan(lang: Lang): readonly string[] {
+  return lang === 'en' ? DEMO_PLAN_EN : DEMO_PLAN_JA;
+}
 
 export interface Line {
   role: Role;
@@ -26,7 +38,7 @@ const T = (text: string, slot = 0): Line => ({ role: 'teach', slot, text });
 const L = (text: string, slot = 0): Line => ({ role: 'learn', slot, text });
 const S = (text: string, slot = 0): Line => ({ role: 'share', slot, text });
 
-const SCRIPTS: readonly Script[] = [
+const SCRIPTS_JA: readonly Script[] = [
   // 数学I 教科書p.42 問題5
   {
     teaching: [
@@ -96,6 +108,93 @@ const SCRIPTS: readonly Script[] = [
   },
 ];
 
+const SCRIPTS_EN: readonly Script[] = [
+  // Math p.42 problem 5
+  {
+    teaching: [
+      L('I’m totally lost from part (2) of problem 5…'),
+      T('You use your answer from part (1) first!'),
+      L('Wait, we use (1)?'),
+      T('Yep. Plug in x = 2 and it gets much simpler'),
+      L('Plugged it in! I got 3a − 4 = 5', 1),
+      T('Nice, now just solve for a'),
+      L('a = 3?'),
+      T('Correct! Check it in the original equation'),
+      L('Oh it really works'),
+      L('Thanks, I get it now!'),
+    ],
+    checking: [
+      S('What did you get for problem 5 (2)?'),
+      S('I got a = 3', 1),
+      S('Same! Did you plug in the answer from (1)?'),
+      S('Yeah, it made the math way easier', 1),
+      S('I checked it too and it works'),
+      S('Then (3) probably works the same way', 1),
+    ],
+  },
+  // Earthquake emergency kit
+  {
+    teaching: [
+      L('What should go in an emergency kit first?'),
+      T('Water and food! About 3 liters of water per person per day'),
+      L('Three days of that is pretty heavy…'),
+      T('That’s why families split it up to carry'),
+      T('A flashlight and a power bank matter too'),
+      L('Medicine and glasses too?', 1),
+      T('Yes, people forget those but you need them'),
+      L('Deciding where the family meets up matters too'),
+      L('I’ll check our backpack at home tonight!'),
+    ],
+    checking: [
+      S('Now I’m not sure we even have a kit at home'),
+      S('Ours is by the front door', 1),
+      S('So keeping it easy to grab is important'),
+      S('Don’t forget to check expiry dates', 1),
+      S('Apparently you should eat and replace the food sometimes'),
+      S('Good idea, I’ll try that at home', 1),
+    ],
+  },
+  // Reading p.118 feelings
+  {
+    teaching: [
+      L('Where do I even look for feelings in the text?'),
+      T('Look for lines that don’t say “sad” directly'),
+      T('Like “stared blankly out the window” on p.118'),
+      L('So actions show the feelings?'),
+      T('Exactly! Imagine how they felt in that moment'),
+      L('Lonely, or kind of unsure…?', 1),
+      T('Good. Link it to the paragraph before as evidence'),
+      L('“Their steps grew heavy” might be one too'),
+      L('Okay, I’m really getting it now!'),
+    ],
+    checking: [
+      S('How many lines did you find?'),
+      S('Three, like “their steps grew heavy”', 1),
+      S('Nice! I mixed them up with scenery'),
+      S('Some scenery lines carry feelings too', 1),
+      S('So “the sky suddenly went dark” counts?'),
+      S('I think so! Let’s write down why', 1),
+    ],
+  },
+];
+
+/** Generic lines for any question outside the demo plan. */
+const FALLBACK_EN: Script = {
+  teaching: [
+    L('How should I think about this part?'),
+    T('Start by listing what the question gives you'),
+    L('Okay, I wrote them down!'),
+    T('Nice. Go step by step from there and you’ll get it'),
+    L('Got it, thanks!'),
+  ],
+  checking: [
+    S('What answer did you get?'),
+    S('Same as you!', 1),
+    S('Let’s check we did it the same way'),
+    S('Yep, it matches', 1),
+  ],
+};
+
 /** Generic lines for any question outside the demo plan. */
 const FALLBACK: Script = {
   teaching: [
@@ -113,10 +212,13 @@ const FALLBACK: Script = {
   ],
 };
 
-export function scriptFor(title: string, teaching: boolean): Line[] {
-  const index = DEMO_PLAN.findIndex((q) => q === title);
-  const script = SCRIPTS[index] ?? FALLBACK;
-  return teaching ? script.teaching : script.checking;
+export function scriptFor(title: string, teaching: boolean, lang: Lang): Line[] {
+  const ja = DEMO_PLAN_JA.findIndex((q) => q === title);
+  const en = DEMO_PLAN_EN.findIndex((q) => q === title);
+  const script =
+    ja >= 0 ? SCRIPTS_JA[ja] : en >= 0 ? SCRIPTS_EN[en] : lang === 'en' ? FALLBACK_EN : FALLBACK;
+  const picked = script ?? FALLBACK;
+  return teaching ? picked.teaching : picked.checking;
 }
 
 /** A small deterministic hash, so every bot computes the same "random" timing. */
@@ -149,7 +251,7 @@ export function timeline(lines: Line[], seed: string, has: (line: Line) => boole
 }
 
 /** Friendly replies when a real student (or the teacher) writes in a bot's group. */
-export const REPLIES = [
+const REPLIES_JA = [
   'なるほど！',
   'いいね、それで合ってると思う',
   'どこで止まってる？ 一緒に見よう',
@@ -157,4 +259,18 @@ export const REPLIES = [
   'ありがとう、参考になる！',
 ] as const;
 
-export const TEACHER_REPLIES = ['はい！', 'わかりました！', 'ありがとうございます！'] as const;
+const REPLIES_EN = [
+  'Oh, I see!',
+  'Nice, I think that’s right',
+  'Where are you stuck? Let’s look together',
+  'True! So that’s how to think about it',
+  'Thanks, that helps!',
+] as const;
+
+const TEACHER_REPLIES_JA = ['はい！', 'わかりました！', 'ありがとうございます！'] as const;
+const TEACHER_REPLIES_EN = ['Okay!', 'Got it!', 'Thank you!'] as const;
+
+export function replies(lang: Lang, teacher: boolean): readonly string[] {
+  if (teacher) return lang === 'en' ? TEACHER_REPLIES_EN : TEACHER_REPLIES_JA;
+  return lang === 'en' ? REPLIES_EN : REPLIES_JA;
+}

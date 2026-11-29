@@ -1,3 +1,5 @@
+import { getLang } from './i18n';
+
 /**
  * Group marks: every group also gets a color + letter (A = red, B = blue, …) so students
  * can find each other in a busy classroom by holding up their screens. Purely visual and
@@ -7,15 +9,15 @@
 export type MarkColor =
   'red' | 'blue' | 'green' | 'yellow' | 'purple' | 'orange' | 'pink' | 'brown';
 
-const COLORS: readonly { key: MarkColor; name: string }[] = [
-  { key: 'red', name: 'あか' },
-  { key: 'blue', name: 'あお' },
-  { key: 'green', name: 'みどり' },
-  { key: 'yellow', name: 'きいろ' },
-  { key: 'purple', name: 'むらさき' },
-  { key: 'orange', name: 'オレンジ' },
-  { key: 'pink', name: 'ピンク' },
-  { key: 'brown', name: 'ちゃいろ' },
+const COLORS: readonly { key: MarkColor; name: string; en: string }[] = [
+  { key: 'red', name: 'あか', en: 'Red' },
+  { key: 'blue', name: 'あお', en: 'Blue' },
+  { key: 'green', name: 'みどり', en: 'Green' },
+  { key: 'yellow', name: 'きいろ', en: 'Yellow' },
+  { key: 'purple', name: 'むらさき', en: 'Purple' },
+  { key: 'orange', name: 'オレンジ', en: 'Orange' },
+  { key: 'pink', name: 'ピンク', en: 'Pink' },
+  { key: 'brown', name: 'ちゃいろ', en: 'Brown' },
 ];
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -23,9 +25,9 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export interface GroupMark {
   letter: string;
   color: MarkColor;
-  /** Japanese color name, so the mark never relies on color alone. */
+  /** Color name in the UI language, so the mark never relies on color alone. */
   colorName: string;
-  /** e.g. 「あかのA」 */
+  /** e.g. 「あかのA」 / "Red A" */
   label: string;
 }
 
@@ -35,6 +37,9 @@ export function groupMark(groupNo: number): GroupMark {
   const letter = `${LETTERS[index % LETTERS.length] ?? 'A'}${cycle > 0 ? String(cycle + 1) : ''}`;
   const color = COLORS[index % COLORS.length] ?? COLORS[0];
   if (!color) throw new Error('no mark colors');
+  if (getLang() === 'en') {
+    return { letter, color: color.key, colorName: color.en, label: `${color.en} ${letter}` };
+  }
   return { letter, color: color.key, colorName: color.name, label: `${color.name}の${letter}` };
 }
 

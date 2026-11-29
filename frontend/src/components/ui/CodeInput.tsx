@@ -8,6 +8,7 @@ import {
 import { cn } from '@/lib/cn';
 import { normalizeDigits } from '@/lib/roomCode';
 import { ROOM_CODE_LENGTH } from '@/types/protocol';
+import { commonCopy } from '@/lib/commonCopy';
 
 export interface CodeInputProps {
   value: string;
@@ -131,7 +132,7 @@ export function CodeInput({
           maxLength={length}
           disabled={disabled}
           autoFocus={autoFocus && i === 0}
-          aria-label={`${label} ${i + 1}桁目`}
+          aria-label={commonCopy.digit(label, i + 1)}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           className={cn(

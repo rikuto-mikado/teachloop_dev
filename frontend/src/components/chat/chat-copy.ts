@@ -1,5 +1,8 @@
+import type { GlyphName } from '@/components/icons/glyphs';
+import { byLang, localized } from '@/lib/i18n';
+
 /** Copy shared by the student chat and the teacher's chat monitor. */
-export const chatCopy = {
+const chatCopyJa = {
   title: 'グループチャット',
   open: 'グループチャット',
   teacherName: '先生',
@@ -17,10 +20,41 @@ export const chatCopy = {
     { glyph: 'thumbsUp', text: 'わかった！' },
     { glyph: 'replay', text: 'もう一回説明して' },
     { glyph: 'heart', text: 'ありがとう！' },
-  ],
+  ] as readonly { glyph: GlyphName; text: string }[],
   unread: (n: number) => `未読 ${n}件`,
-} as const;
+  you: 'あなた',
+  deleteAria: (text: string) => `「${text}」を削除`,
+};
+
+const chatCopyEn: typeof chatCopyJa = {
+  title: 'Group chat',
+  open: 'Group chat',
+  teacherName: 'Teacher',
+  deleted: 'The teacher deleted this message',
+  empty: 'No messages yet.',
+  emptyStudentHint: 'Say hi with the buttons below!',
+  notice: 'Your teacher can see this chat. It disappears when the next question starts.',
+  placeholder: 'Type a message',
+  teacherPlaceholder: 'Send a message as the teacher',
+  send: 'Send',
+  newMessages: 'New messages',
+  turnedOff: 'Your teacher turned chat off.',
+  quickPhrases: [
+    { glyph: 'askBubble', text: 'Which part is hard?' },
+    { glyph: 'thumbsUp', text: 'Got it!' },
+    { glyph: 'replay', text: 'Can you explain again?' },
+    { glyph: 'heart', text: 'Thank you!' },
+  ],
+  unread: (n: number) => `${n} unread`,
+  you: 'You',
+  deleteAria: (text: string) => `Delete “${text}”`,
+};
+
+export const chatCopy = localized({ ja: chatCopyJa, en: chatCopyEn });
 
 export function formatChatTime(at: number): string {
-  return new Date(at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+  return new Date(at).toLocaleTimeString(byLang({ ja: 'ja-JP', en: 'en-US' }), {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

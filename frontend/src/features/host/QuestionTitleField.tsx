@@ -172,7 +172,7 @@ export function QuestionTitleField({
             ))}
             <button
               type="button"
-              onClick={() => onQuickFill(`第${questionNumber}問`)}
+              onClick={() => onQuickFill(hostCopy.misc.questionN(questionNumber))}
               className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-sm font-bold text-ink-2 ring-1 ring-line transition-colors ring-inset hover:bg-brand-soft hover:text-brand-ink"
             >
               <Hash className="size-3.5" aria-hidden="true" />

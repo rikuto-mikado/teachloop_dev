@@ -7,6 +7,7 @@ import { hostCopy } from '@/features/host/copy';
 import { cn } from '@/lib/cn';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
+import { commonCopy } from '@/lib/commonCopy';
 
 /** QR + huge room code + invite URL, with a full-screen projection mode (CLAUDE.md §2.3, §8.4). */
 export function QrModal({
@@ -106,7 +107,7 @@ export function QrModal({
             marginSize={2}
             bgColor="#ffffff"
             fgColor="#0b1020"
-            title={`部屋 ${roomCode} の参加用QRコード`}
+            title={commonCopy.qrTitle(roomCode)}
             className={cn(
               'block h-auto',
               projection ? 'w-[min(70vmin,760px)]' : 'w-[min(70vmin,420px)]',

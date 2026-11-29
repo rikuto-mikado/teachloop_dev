@@ -1,11 +1,6 @@
 import type { Choice, SessionSummary } from '@/types/protocol';
 import { pctOfAnswered, recheckTotals } from './logic';
-
-const CHOICE_TEXT: Record<Choice, string> = {
-  ok: 'わかった',
-  unsure: 'だいたいOK',
-  help: '教えて',
-};
+import { hostCopy } from './copy';
 
 /**
  * One CSV cell. Quoted always; and cells that a spreadsheet would run as a formula
@@ -29,25 +24,17 @@ export function summaryCsv(
 ): string {
   // もう一回チェック columns only when it was used, so other classes' CSVs stay as before.
   const recheck = recheckTotals(summary).answered > 0;
+  const t = hostCopy.csv;
   const choiceText = (first: Choice | null, after: Choice | null) =>
-    first ? (after ? `${CHOICE_TEXT[first]}→${CHOICE_TEXT[after]}` : CHOICE_TEXT[first]) : '-';
+    first ? (after ? `${t.choice[first]}→${t.choice[after]}` : t.choice[first]) : '-';
   const lines: string[] = [
-    row(['TeachLoop 授業のまとめ']),
-    row(['日付', meta.date]),
-    row(['部屋番号', meta.roomCode]),
-    row(['参加人数', summary.totalJoined]),
-    row(['実施した問題数', summary.roundCount]),
+    row([t.title]),
+    row([t.date, meta.date]),
+    row([t.roomCode, meta.roomCode]),
+    row([t.joined, summary.totalJoined]),
+    row([t.rounds, summary.roundCount]),
     '',
-    row([
-      '問題',
-      '回答人数',
-      'わかった',
-      'だいたいOK',
-      '教えて',
-      'わかった率',
-      '教え合い完了',
-      ...(recheck ? ['もう一回チェック回答', '理解が深まった（わかった以外の人のうち）'] : []),
-    ]),
+    row([...t.columns, ...(recheck ? t.recheckColumns : [])]),
     ...summary.rounds.map((r) =>
       row([
         r.title,
@@ -63,7 +50,7 @@ export function summaryCsv(
       ]),
     ),
     '',
-    row(['名前', ...summary.rounds.map((r) => r.title)]),
+    row([t.name, ...summary.rounds.map((r) => r.title)]),
     ...summary.students.map((s) =>
       row([s.name, ...s.choices.map((c, i) => choiceText(c, s.rechecks[i] ?? null))]),
     ),

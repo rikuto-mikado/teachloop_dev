@@ -7,6 +7,7 @@ import { chatCopy } from '@/components/chat/chat-copy';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/cn';
 import type { ChatMessageView } from '@/types/protocol';
+import { commonCopy } from '@/lib/commonCopy';
 
 /**
  * Entry point + sheet for the group chat. `messages` is null when the teacher turned chat
@@ -46,7 +47,7 @@ export function GroupChat({
           'mt-4 flex w-full items-center gap-3 rounded-lg bg-surface px-4 py-3 text-left shadow-soft ring-1 ring-line transition-[transform,box-shadow] ring-inset active:scale-[0.99]',
           unread > 0 && 'ring-2 ring-brand',
         )}
-        aria-label={`${chatCopy.open}${unread > 0 ? `（${chatCopy.unread(unread)}）` : ''}`}
+        aria-label={`${chatCopy.open}${unread > 0 ? commonCopy.paren(chatCopy.unread(unread)) : ''}`}
       >
         <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
           <MessageCircle className="size-5" aria-hidden="true" />
@@ -60,7 +61,7 @@ export function GroupChat({
           <span className="block text-[15px] font-extrabold text-ink">{chatCopy.open}</span>
           <span className="block truncate text-sm text-muted">
             {latest
-              ? `${latest.mine ? 'あなた' : latest.fromTeacher ? chatCopy.teacherName : latest.name}：${latest.text}`
+              ? `${latest.mine ? chatCopy.you : latest.fromTeacher ? chatCopy.teacherName : latest.name}${commonCopy.colon}${latest.text}`
               : chatCopy.emptyStudentHint}
           </span>
         </span>
@@ -73,7 +74,7 @@ export function GroupChat({
         title={
           <span className="flex items-center gap-2">
             <Glyph name="chat" className="size-6 text-brand" />
-            {`${chatCopy.title}（${groupLabel}）`}
+            {`${chatCopy.title}${commonCopy.paren(groupLabel)}`}
           </span>
         }
         description={chatCopy.notice}

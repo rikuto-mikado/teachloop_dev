@@ -6,6 +6,7 @@ import {
   type TeacherView,
 } from '@/types/protocol';
 import { hostCopy } from './copy';
+import { people } from '@/lib/commonCopy';
 
 export interface BarSegment {
   key: 'ok' | 'unsure' | 'help' | 'none';
@@ -60,7 +61,7 @@ export function barSegments(
       count: none,
       width: noneWidth,
       text: noneWidth >= 12 ? s.segNone(none) : '',
-      short: noneWidth >= 16 ? `${none}人` : '',
+      short: noneWidth >= 16 ? people(none) : '',
     },
   ];
 }

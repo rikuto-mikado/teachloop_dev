@@ -2,6 +2,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { WifiOff } from 'lucide-react';
 import type { ConnectionState } from '@/lib/socket';
 import { Spinner } from './ui/Spinner';
+import { commonCopy } from '@/lib/commonCopy';
 
 /** Unobtrusive top banner while the socket is reconnecting (CLAUDE.md §7.5). */
 export function ConnectionBanner({ state, hasData }: { state: ConnectionState; hasData: boolean }) {
@@ -20,7 +21,7 @@ export function ConnectionBanner({ state, hasData }: { state: ConnectionState; h
         >
           <div className="mt-2 flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-canvas shadow-pop">
             <WifiOff className="size-4" aria-hidden="true" />
-            再接続中…
+            {commonCopy.reconnecting}
             <Spinner />
           </div>
         </m.div>

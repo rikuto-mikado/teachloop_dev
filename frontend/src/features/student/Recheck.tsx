@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
 import { CHOICES, type Choice } from '@/types/protocol';
 import { recheckCopy, studentCopy } from './copy';
+import { commonCopy } from '@/lib/commonCopy';
 
 const THEME: Record<Choice, string> = {
   ok: 'bg-ok-soft text-ok-ink ring-ok/35 hover:ring-ok focus-visible:ring-ok',
@@ -75,7 +76,7 @@ export function Recheck({
             <span className="text-balance">{c.title}</span>
           </h2>
           {context ? (
-            <p className="mt-1 text-center text-sm font-extrabold break-all text-ink-2">
+            <p className="mt-1 text-center text-sm font-extrabold wrap-anywhere text-ink-2">
               {context}
             </p>
           ) : null}
@@ -115,7 +116,7 @@ export function Recheck({
                   </span>
                   <span className="ml-auto grid size-6 shrink-0 place-items-center">
                     {isSending ? (
-                      <Spinner label="送信中" />
+                      <Spinner label={commonCopy.sending} />
                     ) : isCurrent ? (
                       <Check className="size-5" strokeWidth={3} aria-hidden="true" />
                     ) : null}

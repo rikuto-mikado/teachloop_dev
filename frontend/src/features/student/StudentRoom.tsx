@@ -5,7 +5,7 @@ import { useLessonSounds } from '@/hooks/useLessonSounds';
 import { Glyph } from '@/components/icons/Glyph';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 import { Card } from '@/components/ui/Card';
 import { useFeedback } from '@/components/ui/feedback-context';
 import { StepBar } from '@/components/ui/StepBar';
@@ -24,6 +24,9 @@ import { MatchResult } from './MatchResult';
 import { NameEntry } from './NameEntry';
 import { NoMatch } from './NoMatch';
 import { StudentTerminal } from './StudentPage';
+import { commonCopy } from '@/lib/commonCopy';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
 
 export function StudentRoom({
   roomCode,
@@ -144,12 +147,7 @@ export function StudentRoom({
       await request(action);
       return true;
     } catch (error) {
-      toast(
-        error instanceof RequestError
-          ? error.message
-          : '送信に失敗しました。もう一度押してください。',
-        'error',
-      );
+      toast(error instanceof RequestError ? error.message : commonCopy.sendFailedRetry, 'error');
       return false;
     } finally {
       setSending(null);
@@ -164,12 +162,7 @@ export function StudentRoom({
       sound.play('select');
       return true;
     } catch (error) {
-      toast(
-        error instanceof RequestError
-          ? error.message
-          : '送信に失敗しました。もう一度押してください。',
-        'error',
-      );
+      toast(error instanceof RequestError ? error.message : commonCopy.sendFailedRetry, 'error');
       return false;
     } finally {
       setRecheckSending(null);
@@ -182,7 +175,7 @@ export function StudentRoom({
       await request({ type: 'student.chat_send', text });
       return true;
     } catch (error) {
-      toast(error instanceof RequestError ? error.message : '送信に失敗しました。', 'error');
+      toast(error instanceof RequestError ? error.message : commonCopy.sendFailed, 'error');
       return false;
     }
   };
@@ -211,10 +204,16 @@ export function StudentRoom({
     <div className="flex min-h-dvh flex-col">
       <ConnectionBanner state={connection} hasData={view !== null} />
       <div className="safe-px safe-pb mx-auto flex w-full max-w-md flex-1 flex-col gap-3 pt-4">
-        <div className="flex items-center justify-between px-1">
-          <Logo size="sm" />
-          <span className="flex items-center gap-2">
-            <span className="tnum text-xs font-bold text-faint">部屋 {roomCode}</span>
+        <div className="flex items-center justify-between gap-2 px-1">
+          {/* Narrow phones: the mark alone, so room code + theme + language + sound fit. */}
+          <Logo size="sm" className="max-[399px]:hidden" />
+          <LogoMark className="size-7 min-[400px]:hidden" />
+          <span className="flex items-center gap-1.5">
+            <span className="tnum text-xs font-bold whitespace-nowrap text-faint">
+              {studentCopy.misc.room(roomCode)}
+            </span>
+            <ThemeSwitch className="size-8" />
+            <LanguageSwitch compact className="h-8" />
             <button
               type="button"
               onClick={soundPref.toggle}
@@ -233,7 +232,7 @@ export function StudentRoom({
         </div>
         <StepBar current={step.current} allDone={step.allDone} />
 
-        <Card className="flex flex-1 flex-col overflow-hidden">
+        <Card variant="glass" className="flex flex-1 flex-col overflow-hidden">
           {!renaming ? (
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
               <span className="min-w-0 truncate font-extrabold">
@@ -245,7 +244,7 @@ export function StudentRoom({
                   ? view.status === 'WAITING'
                     ? studentCopy.topBar.waitingBadge
                     : view.title
-                  : '読み込み中...'}
+                  : studentCopy.misc.loading}
               </span>
             </div>
           ) : null}
@@ -377,7 +376,7 @@ function LoadingSkeleton() {
     <div
       className="flex flex-1 flex-col items-center gap-4 py-6"
       role="status"
-      aria-label="読み込み中"
+      aria-label={commonCopy.loading}
     >
       <div className="h-7 w-48 animate-pulse rounded-md bg-surface-3" />
       <div className="h-4 w-64 animate-pulse rounded-md bg-surface-3" />

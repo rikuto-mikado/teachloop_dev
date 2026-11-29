@@ -69,7 +69,7 @@ export function LiveStats({ view, className }: { view: TeacherView; className?: 
       <div
         className="mt-4 flex h-12 w-full overflow-hidden rounded-md bg-surface-3"
         role="img"
-        aria-label={segments.map((seg) => `${seg.key}: ${seg.count}人`).join('、')}
+        aria-label={hostCopy.misc.segmentsAria(segments)}
       >
         {segments.map((seg) => (
           <div

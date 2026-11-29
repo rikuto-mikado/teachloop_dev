@@ -11,6 +11,7 @@ import { HelpCall } from './HelpCall';
 import { Recheck } from './Recheck';
 import { matchHeadline, matchTheme, partnerRoleLabel, type MatchTheme } from './logic';
 import { TeachTimer } from './TeachTimer';
+import { commonCopy } from '@/lib/commonCopy';
 
 const BOX: Record<MatchTheme, string> = {
   teach: 'bg-ok-soft text-ok-ink ring-ok/40',
@@ -105,7 +106,7 @@ export function MatchResult({
                   key={`${p.name}-${i}`}
                   className="flex flex-col rounded-lg bg-surface/90 px-4 py-3 text-ink shadow-soft"
                 >
-                  <span className="text-lg font-extrabold break-all">
+                  <span className="text-lg font-extrabold wrap-anywhere">
                     {p.name}
                     {c.nameSuffix}
                   </span>
@@ -123,12 +124,14 @@ export function MatchResult({
             type="button"
             onClick={onFind}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-surface/90 px-4 py-3 text-ink shadow-soft transition-transform active:scale-[0.98]"
-            aria-label={`${c.findOpen}（${groupMark(info.groupNo).label}）`}
+            aria-label={`${c.findOpen}${commonCopy.paren(groupMark(info.groupNo).label)}`}
           >
             <Glyph name="megaphone" className="size-6 text-brand" />
             <span className="text-left">
               <span className="block font-extrabold">{c.findOpen}</span>
-              <span className="block text-xs font-bold text-muted">{c.findOpenSub}</span>
+              <span className="block text-xs font-bold text-pretty text-muted">
+                {c.findOpenSub}
+              </span>
             </span>
           </button>
         ) : null}

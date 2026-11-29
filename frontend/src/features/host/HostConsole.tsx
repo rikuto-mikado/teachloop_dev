@@ -9,14 +9,13 @@ import { ChatMonitor } from './ChatMonitor';
 import { QrModal } from '@/components/QrModal';
 import { useFeedback, type ConfirmOptions } from '@/components/ui/feedback-context';
 import { useRoomSocket } from '@/hooks/useRoomSocket';
-import { cn } from '@/lib/cn';
 import { inviteUrl } from '@/lib/config';
 import { useServerNow } from '@/lib/countdown';
 import { RequestError } from '@/lib/socket';
 import { storage } from '@/lib/storage';
 import type { HostAction, TeacherView } from '@/types/protocol';
 import { startDemoBots } from '../demo/demoBots';
-import { DEMO_PLAN } from '../demo/demoScript';
+import { demoPlan } from '../demo/demoScript';
 import { ControlBar } from './ControlBar';
 import { hostCopy } from './copy';
 import { GroupsGrid } from './GroupsGrid';
@@ -33,6 +32,8 @@ import { PrivacyContext } from './privacy-context';
 import { SessionSummary } from './SessionSummary';
 import { StatsCompact } from './StatsCompact';
 import { TimerControl } from './TimerControl';
+import { commonCopy } from '@/lib/commonCopy';
+import { useLang } from '@/lib/i18n';
 
 export type BusyKey =
   HostAction['type'] | `remove:${string}` | `chat_delete:${number}` | `help:${number}` | null;
@@ -63,7 +64,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   // Demo mode: simulated students run in this tab for as long as the console is open.
   useEffect(() => {
     if (!demo) return;
-    return startDemoBots(roomCode, storage.demoSeed(roomCode));
+    return startDemoBots(roomCode, storage.demoSeed(roomCode), storage.demoLang(roomCode));
   }, [demo, roomCode]);
 
   // A fresh demo room shows off the lesson tools: a question plan, chat and the timer.
@@ -71,7 +72,10 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   useEffect(() => {
     if (!demo || !live || storage.demoState(roomCode) !== 'new') return;
     storage.setDemo(roomCode, 'seeded');
-    const items = DEMO_PLAN.map((title, i) => ({ id: `demo${i + 1}`, title }));
+    const items = demoPlan(storage.demoLang(roomCode)).map((title, i) => ({
+      id: `demo${i + 1}`,
+      title,
+    }));
     void (async () => {
       for (const action of [
         { type: 'host.set_plan', items },
@@ -86,6 +90,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   }, [demo, live, roomCode, request]);
 
   // 先生をよぶ: open calls, oldest first.
+  const lang = useLang();
   const calls = useMemo(() => (view?.status === 'MATCHED' ? openCalls(view.groups) : []), [view]);
   const serverNow = useServerNow(calls.length > 0, clockOffset);
 
@@ -94,9 +99,9 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
       ? `${calls.length > 0 ? hostCopy.helpCalls.documentTitle : ''}${hostCopy.headerTitle(view.status, view.title)} — TeachLoop`
       : 'TeachLoop';
     return () => {
-      document.title = 'TeachLoop — 理解度チェック＆教え合い';
+      document.title = commonCopy.documentTitle;
     };
-  }, [view, calls.length]);
+  }, [view, calls.length, lang]);
 
   /** Run a host action: optional confirmation, one at a time, errors as toasts. */
   const act = useCallback(
@@ -112,12 +117,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
         if (options?.success) toast(options.success, 'success');
         return true;
       } catch (error) {
-        toast(
-          error instanceof RequestError
-            ? error.message
-            : '処理に失敗しました。もう一度お試しください。',
-          'error',
-        );
+        toast(error instanceof RequestError ? error.message : commonCopy.actionFailed, 'error');
         return false;
       } finally {
         setBusy(null);
@@ -161,7 +161,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
       await request({ type: 'host.chat_send', groupNo: watching, text });
       return true;
     } catch (error) {
-      toast(error instanceof RequestError ? error.message : '送信に失敗しました。', 'error');
+      toast(error instanceof RequestError ? error.message : commonCopy.sendFailed, 'error');
       return false;
     }
   };
@@ -371,6 +371,18 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                 // In class: the groups fill the screen (scrolling inside their own frame), the
                 // sidebar holds what the teacher reacts to — calls, the timer, the answers.
                 <div className="grid gap-4 sm:gap-5 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[auto_minmax(0,1fr)]">
+                  {calls.length > 0 ? (
+                    <HelpCalls
+                      // Phones: first thing on screen, and only while someone is calling.
+                      className="lg:hidden"
+                      calls={calls}
+                      serverNow={serverNow}
+                      busyGroup={busyHelpGroup}
+                      offline={offline}
+                      onResolve={resolveHelp}
+                      onJump={jumpToGroup}
+                    />
+                  ) : null}
                   <div className="min-w-0 lg:col-start-1 lg:row-start-1 print:hidden">
                     <ControlBar
                       view={view}
@@ -385,8 +397,8 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                   </div>
                   <aside className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3">
                     <HelpCalls
-                      // Phones: only when someone calls. Wide: always (nothing jumps).
-                      className={cn('lg:min-h-28 lg:flex-1', calls.length === 0 && 'max-lg:hidden')}
+                      // Wide: always in the sidebar (nothing jumps). Phones: see above.
+                      className="max-lg:hidden lg:min-h-28 lg:flex-1"
                       calls={calls}
                       serverNow={serverNow}
                       busyGroup={busyHelpGroup}
@@ -407,7 +419,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                       }
                       onSettings={timerSettings}
                     />
-                    <StatsCompact view={view} className="shrink-0" />
+                    <StatsCompact view={view} className="shrink-0 max-lg:hidden" />
                   </aside>
                   {view.groups.length > 0 ? (
                     <GroupsGrid
@@ -424,6 +436,9 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                       serverNow={serverNow}
                     />
                   ) : null}
+                  {/* Phones: the groups come right after calls and the timer; the answers
+                      (looked at less while groups teach) follow them. */}
+                  <StatsCompact view={view} className="lg:hidden" />
                 </div>
               ) : (
                 <>
@@ -511,7 +526,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
 
 function ConsoleSkeleton() {
   return (
-    <div className="flex flex-col gap-5" role="status" aria-label="読み込み中">
+    <div className="flex flex-col gap-5" role="status" aria-label={commonCopy.loading}>
       <div className="h-36 animate-pulse rounded-xl bg-surface-2" />
       <div className="h-72 animate-pulse rounded-xl bg-surface-2" />
     </div>

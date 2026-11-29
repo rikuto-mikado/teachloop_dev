@@ -1,9 +1,18 @@
-import type { Choice } from '@/types/protocol';
+import type { GlyphName } from '@/components/icons/glyphs';
+import { localized } from '@/lib/i18n';
+import type { Choice, Role } from '@/types/protocol';
+import { choiceCopyEn, recheckCopyEn, studentCopyEn } from './copy.en';
 
 /** Student-facing copy, ported verbatim from the prototype's student.html. */
-export const studentCopy = {
+const ROLE_DONE_JA: Record<Role, string> = {
+  teach: '教えた',
+  learn: '教わった',
+  share: '確認し合った',
+};
+
+const studentCopyJa = {
   login: {
-    glyph: 'wave',
+    glyph: 'wave' as GlyphName,
     title: '授業に参加しよう',
     sub: '自分の名前（または出席番号＋名前）を入力してね',
     placeholder: '例：12 佐藤はな',
@@ -50,6 +59,13 @@ export const studentCopy = {
     doneSub: '次の問題まで待ってね',
     findOpen: '相手をさがす',
     findOpenSub: '目印を画面いっぱいに出して見せ合おう',
+    partnerRole: {
+      teachMine: 'いっしょに教える人',
+      teach: '教えてくれる人',
+      learnMine: 'いっしょに教わる人',
+      learn: '教えてあげる人',
+      share: 'いっしょに確認する人',
+    },
   },
   // New (not in the prototype): 先生をよぶ, shared by the whole group.
   call: {
@@ -57,7 +73,7 @@ export const studentCopy = {
     buttonSub: 'こまったら、先生に来てもらおう',
     calling: '先生をよんでいます',
     callingSub: '先生が来るまで、みんなで考えてみよう',
-    orderSuffix: '番目',
+    orderSuffix: (_n: number) => '番目',
     orderAria: (n: number) => `先生が回る順番：${n}番目`,
     next: '次に先生が来てくれるよ',
     waiting: (ahead: number) => `前に${ahead}グループ待っているよ`,
@@ -91,8 +107,8 @@ export const studentCopy = {
   record: {
     title: '今日のふりかえり',
     empty: '今日はまだ回答した問題がありません。',
-    with: (names: string[]) => `${names.map((n) => `${n}さん`).join('・')}と`,
-    roleDone: { teach: '教えた', learn: '教わった', share: '確認し合った' },
+    line: (groupNo: number, names: string[], role: Role) =>
+      `グループ${groupNo}・${names.map((n) => `${n}さん`).join('・')}と${ROLE_DONE_JA[role]}`,
     classWide: 'みんなで先生と確認した',
     alone: 'ペアなし',
     after: '教え合いのあと',
@@ -105,12 +121,12 @@ export const studentCopy = {
     imageFooter: 'おつかれさまでした！よくがんばったね。',
   },
   noMatch: {
-    glyph: 'hourglass',
+    glyph: 'hourglass' as GlyphName,
     title: 'ペア発表中',
     sub: ['今回の問題には回答がなかったので、ペアはありません。', '次の問題から参加しよう！'],
   },
   ended: {
-    glyph: 'party',
+    glyph: 'party' as GlyphName,
     title: '今日の授業はおしまい！',
     sub: ['おつかれさまでした！', 'よくがんばったね。'],
     note: '先生が新しい授業を始めると、自動で待機室にもどります。',
@@ -131,12 +147,22 @@ export const studentCopy = {
     home: 'トップへもどる',
   },
   renamed: '名前を変更しました',
+  misc: {
+    room: (code: string) => `部屋 ${code}`,
+    loading: '読み込み中...',
+    choices: '理解度',
+    who: (name: string) => `${name} さん`,
+    imageName: (date: string, code: string) => `TeachLoop_ふりかえり_${date}_${code}.png`,
+  },
   sound: {
     on: '効果音：オン（タップでオフ）',
     off: '効果音：オフ（タップでオン）',
     offByTeacher: '先生が効果音をオフにしています',
   },
-} as const;
+};
+
+export type StudentCopy = typeof studentCopyJa;
+export const studentCopy = localized({ ja: studentCopyJa, en: studentCopyEn });
 
 export interface ChoiceCopy {
   label: string;
@@ -145,7 +171,7 @@ export interface ChoiceCopy {
   selected: string;
 }
 
-export const choiceCopy: Record<Choice, ChoiceCopy> = {
+const choiceCopyJa: Record<Choice, ChoiceCopy> = {
   ok: {
     label: 'わかった！',
     sub: '教えられるよ',
@@ -164,8 +190,13 @@ export const choiceCopy: Record<Choice, ChoiceCopy> = {
 };
 
 /** もう一回チェック: the same three characters, worded for "after teaching". */
-export const recheckCopy: Record<Choice, { label: string; sub: string }> = {
+export type RecheckCopy = Record<Choice, { label: string; sub: string }>;
+
+const recheckCopyJa: RecheckCopy = {
   ok: { label: 'わかった！', sub: 'もう自分で解けそう' },
   unsure: { label: 'だいたいOK', sub: 'もう少し練習したい' },
   help: { label: 'まだむずかしい', sub: 'もう一度教えてほしい' },
 };
+
+export const choiceCopy = localized({ ja: choiceCopyJa, en: choiceCopyEn });
+export const recheckCopy = localized({ ja: recheckCopyJa, en: recheckCopyEn });

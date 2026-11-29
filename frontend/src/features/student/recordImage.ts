@@ -4,6 +4,7 @@ import { groupMark, MARK_HEX } from '@/lib/groupMark';
 import type { Choice, RecordRow } from '@/types/protocol';
 import { choiceCopy, recheckCopy, studentCopy } from './copy';
 import { recordLine } from './logic';
+import { commonCopy } from '@/lib/commonCopy';
 
 /**
  * Draws a student's "today's record" card as a PNG (1080 px wide, phone-photo friendly).
@@ -152,10 +153,15 @@ export async function renderRecordImage(
   ctx.fillText(c.imageTitle, PAD, PAD + 56);
   ctx.fillStyle = '#5d6779';
   ctx.font = font(700, 32);
-  const who = wrapText(measureWith(font(700, 32)), `${meta.name} さん`, inner, 1)[0] ?? '';
+  const who =
+    wrapText(measureWith(font(700, 32)), studentCopy.misc.who(meta.name), inner, 1)[0] ?? '';
   ctx.fillText(who, PAD, PAD + 148);
   ctx.font = font(500, 28);
-  ctx.fillText(`${jpDate(meta.date)}・部屋 ${meta.roomCode}`, PAD, PAD + 196);
+  ctx.fillText(
+    `${jpDate(meta.date)}${commonCopy.sep}${studentCopy.misc.room(meta.roomCode)}`,
+    PAD,
+    PAD + 196,
+  );
 
   // Cards.
   let y = headerH;
@@ -256,7 +262,7 @@ export async function saveRecordImage(
   blob: Blob,
   roomCode: string,
 ): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const filename = `TeachLoop_ふりかえり_${isoDate()}_${roomCode}.png`;
+  const filename = studentCopy.misc.imageName(isoDate(), roomCode);
   const file = new File([blob], filename, { type: 'image/png' });
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   // `in` checks: older browsers have neither method, whatever the DOM typings say.

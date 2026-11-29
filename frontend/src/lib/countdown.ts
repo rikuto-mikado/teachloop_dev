@@ -9,13 +9,7 @@ export function formatClock(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-/** "3分" / "1分30秒" / "45秒" */
-export function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  if (m === 0) return `${s}秒`;
-  return s === 0 ? `${m}分` : `${m}分${s}秒`;
-}
+export { formatDuration } from './commonCopy';
 
 export interface Countdown {
   remainingMs: number;

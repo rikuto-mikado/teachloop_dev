@@ -105,8 +105,16 @@ export const storage = {
     const value = readRecord('demoRooms')[roomCode];
     return value === 'new' || value === 'seeded' ? value : null;
   },
+  /** The demo's language, fixed when it was created (questions, bots' names and chat). */
+  demoLang(roomCode: string): 'ja' | 'en' {
+    return readRecord('demoLangs')[roomCode] === 'en' ? 'en' : 'ja';
+  },
+  setDemoLang(roomCode: string, lang: 'ja' | 'en'): void {
+    writeRecordEntry('demoLangs', roomCode, lang, 5);
+  },
   forgetDemo(roomCode: string): void {
     writeRecordEntry('demoRooms', roomCode, null);
+    writeRecordEntry('demoLangs', roomCode, null);
     writeRecordEntry('demoSeeds', roomCode, null);
   },
   /** Random per demo room: the simulated students' ids must not be guessable. */

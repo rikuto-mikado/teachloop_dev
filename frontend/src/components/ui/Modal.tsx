@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
+import { commonCopy } from '@/lib/commonCopy';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -144,7 +145,7 @@ export function Modal({
             aria-describedby={description ? descId : undefined}
             tabIndex={-1}
             className={cn(
-              'relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-xl bg-surface shadow-pop ring-1 ring-line outline-none',
+              'glass-strong relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-xl outline-none',
               SIZES[size],
               className,
             )}
@@ -172,7 +173,7 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-                  aria-label="閉じる"
+                  aria-label={commonCopy.close}
                 >
                   <X className="size-5" aria-hidden="true" />
                 </button>
@@ -186,7 +187,7 @@ export function Modal({
               </div>
             ) : null}
             {footer ? (
-              <div className="flex flex-col-reverse gap-2 border-t border-line bg-surface-2/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+              <div className="flex flex-col-reverse gap-2 border-t border-line/70 bg-surface-2/40 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
                 {footer}
               </div>
             ) : null}

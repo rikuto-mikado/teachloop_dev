@@ -1,5 +1,6 @@
 import type { CreateRoomResponse, ErrorCode, RoomLookupResponse } from '@/types/protocol';
 import { API_BASE_URL } from './config';
+import { commonCopy, localizeServerMessage } from './commonCopy';
 
 export type ApiErrorCode = ErrorCode | 'NETWORK';
 
@@ -15,9 +16,6 @@ export class ApiError extends Error {
   }
 }
 
-const NETWORK_MESSAGE =
-  'サーバーに接続できませんでした。通信環境を確認して、もう一度お試しください。';
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -30,7 +28,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { Accept: 'application/json' },
     });
   } catch {
-    throw new ApiError('NETWORK', NETWORK_MESSAGE, 0);
+    throw new ApiError('NETWORK', commonCopy.network, 0);
   }
 
   let body: unknown = null;
@@ -44,14 +42,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (isRecord(body) && isRecord(body.error)) {
       const { code, message } = body.error;
       if (typeof code === 'string' && typeof message === 'string') {
-        throw new ApiError(code as ErrorCode, message, response.status);
+        throw new ApiError(
+          code as ErrorCode,
+          localizeServerMessage(code, message),
+          response.status,
+        );
       }
     }
-    throw new ApiError(
-      'INTERNAL',
-      'エラーが発生しました。もう一度お試しください。',
-      response.status,
-    );
+    throw new ApiError('INTERNAL', commonCopy.genericError, response.status);
   }
   return body as T;
 }

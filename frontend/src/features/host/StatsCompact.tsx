@@ -16,10 +16,10 @@ const SEG: Record<BarSegment['key'], string> = {
 };
 
 const TILE: Record<BarSegment['key'], string> = {
-  ok: 'bg-ok-soft/70 ring-ok/25 hover:ring-ok/60',
-  unsure: 'bg-unsure-soft/70 ring-unsure/25 hover:ring-unsure/60',
-  help: 'bg-help-soft/70 ring-help/25 hover:ring-help/60',
-  none: 'bg-surface-2 ring-line hover:ring-line-strong',
+  ok: 'bg-ok-soft ring-ok/25 hover:ring-ok/60',
+  unsure: 'bg-unsure-soft ring-unsure/25 hover:ring-unsure/60',
+  help: 'bg-help-soft ring-help/25 hover:ring-help/60',
+  none: 'bg-surface ring-line hover:ring-line-strong',
 };
 
 /**
@@ -54,7 +54,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
   ] as const;
 
   return (
-    <Card className={cn('p-3.5', className)}>
+    <Card variant="glass" className={cn('p-3.5', className)}>
       <p className="flex items-baseline gap-x-1 px-0.5 font-bold text-ink-2" aria-live="polite">
         {s.answered}
         <span className="tnum text-3xl leading-none font-extrabold text-brand">{answered}</span>
@@ -65,7 +65,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
       <div
         className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-surface-3"
         role="img"
-        aria-label={segments.map((seg) => `${seg.key}: ${seg.count}人`).join('、')}
+        aria-label={hostCopy.misc.segmentsAria(segments)}
       >
         {segments.map((seg) => (
           <div
@@ -103,7 +103,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
                   <span className="truncate text-xs font-bold text-ink-2">{tile.label}</span>
                   <span className="tnum text-[15px] font-extrabold text-ink">
                     {tile.names.length}
-                    <span className="ml-0.5 text-xs font-bold">人</span>
+                    <span className="ml-0.5 text-xs font-bold">{hostCopy.misc.peopleUnit}</span>
                     {tile.key !== 'none' ? (
                       <span className="ml-1 text-xs font-bold text-muted">
                         {pctOfAnswered(tile.names.length, answered)}%

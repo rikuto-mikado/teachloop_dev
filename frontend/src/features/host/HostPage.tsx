@@ -39,7 +39,7 @@ export function HostTerminal({ kind }: { kind: 'unauthorized' | 'not_found' | 'c
         actions={
           <>
             <Button size="lg" onClick={() => void navigate('/join')}>
-              生徒として参加する
+              {hostCopy.misc.joinAsStudent}
             </Button>
             {home}
           </>

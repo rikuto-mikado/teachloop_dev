@@ -158,7 +158,7 @@ export function PlanEditor({
                 <input
                   value={row.title}
                   maxLength={TITLE_MAX_LEN}
-                  aria-label={`${index + 1}番目の問題`}
+                  aria-label={hostCopy.misc.planItemAria(index + 1)}
                   onChange={(e) =>
                     setRows((prev) =>
                       prev.map((r) => (r.id === row.id ? { ...r, title: e.target.value } : r)),

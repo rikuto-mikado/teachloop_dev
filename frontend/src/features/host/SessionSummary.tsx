@@ -10,6 +10,7 @@ import { hostCopy } from './copy';
 import { averageOkRate, doneCell, pctOfAnswered, recheckTotals } from './logic';
 import { PrivateName } from './privacy';
 import { summaryCsv } from './summaryCsv';
+import { commonCopy } from '@/lib/commonCopy';
 
 const CHOICE_CELL: Record<Choice, string> = {
   ok: 'bg-ok-soft text-ok-ink',
@@ -50,7 +51,7 @@ export function SessionSummary({
     const csv = summaryCsv(summary, { roomCode, date });
     downloadBlob(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-      `TeachLoop_まとめ_${date}_${roomCode}.csv`,
+      hostCopy.misc.csvName(date, roomCode),
     );
     toast(c.downloaded, 'success');
   };
@@ -58,7 +59,9 @@ export function SessionSummary({
   return (
     <Card className="p-5 sm:p-6 print:p-0 print:shadow-none print:ring-0">
       <p className="mb-4 hidden text-sm font-bold print:block">
-        {c.printTitle(jpDate())}・部屋 {roomCode}
+        {c.printTitle(jpDate())}
+        {commonCopy.sep}
+        {commonCopy.roomShort(roomCode)}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionTitle>
@@ -92,7 +95,7 @@ export function SessionSummary({
         >
           <Glyph name="recheck" className="mt-0.5 size-5 shrink-0 text-brand" />
           <p className="min-w-0 text-sm">
-            <b className="tnum block font-extrabold break-all text-brand-ink">
+            <b className="tnum block font-extrabold wrap-anywhere text-brand-ink">
               {c.openRecheck(
                 summary.openRecheck.title,
                 summary.openRecheck.answered,
@@ -174,7 +177,7 @@ export function SessionSummary({
             ) : (
               summary.rounds.map((r) => (
                 <tr key={r.round} className="tnum border-t border-line">
-                  <th scope="row" className="px-4 py-3 text-left font-bold break-all text-ink">
+                  <th scope="row" className="px-4 py-3 text-left font-bold wrap-anywhere text-ink">
                     {r.title}
                   </th>
                   <td className="px-4 py-3 whitespace-nowrap">
@@ -219,7 +222,7 @@ export function SessionSummary({
           <h3 className="text-base font-extrabold text-ink">{c.studentsTitle}</h3>
           <p className="mt-1 text-sm text-muted">
             {c.studentsNote}
-            {showRecheck ? c.recheckArrowNote : null}
+            {showRecheck ? `${commonCopy.sentenceGap}${c.recheckArrowNote}` : null}
           </p>
           <div className="mt-3 max-h-[28rem] overflow-auto rounded-lg ring-1 ring-line print:max-h-none print:overflow-visible">
             <table className="w-full border-collapse text-sm">
@@ -269,7 +272,10 @@ export function SessionSummary({
                             <RecheckAfter value={s.rechecks[ci] ?? null} />
                           </span>
                         ) : (
-                          <span className="px-2.5 text-faint" aria-label="未回答">
+                          <span
+                            className="px-2.5 text-faint"
+                            aria-label={hostCopy.misc.noAnswerAria}
+                          >
                             {c.noAnswer}
                           </span>
                         )}
@@ -310,7 +316,10 @@ function RecheckAfter({ value }: { value: Choice | null }) {
           CHOICE_CELL[value],
         )}
       >
-        <span className="sr-only">{c.recheckColumn}：</span>
+        <span className="sr-only">
+          {c.recheckColumn}
+          {commonCopy.colon}
+        </span>
         <MoodFace mood={value} className="size-4" />
         {c.recheckLabel[value]}
       </span>

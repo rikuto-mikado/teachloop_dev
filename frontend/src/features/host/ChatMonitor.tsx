@@ -9,6 +9,7 @@ import type { ChatMessageView, GroupView, WatchedChat } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { PrivateName } from './privacy';
 import { PrivacyContext } from './privacy-context';
+import { commonCopy } from '@/lib/commonCopy';
 
 /** Teacher's view into one group's chat: read, post as 先生, delete, step between groups. */
 export function ChatMonitor({
@@ -72,7 +73,7 @@ export function ChatMonitor({
         </button>
         <ul
           className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5"
-          aria-label="メンバー"
+          aria-label={hostCopy.misc.members}
         >
           {group?.members.map((m, i) => (
             <li
@@ -103,7 +104,11 @@ export function ChatMonitor({
           className={privacy ? '[&_li_p]:blur-[6px] [&_li_p]:select-none' : undefined}
         />
       ) : (
-        <div className="flex flex-1 flex-col gap-3 p-5" role="status" aria-label="読み込み中">
+        <div
+          className="flex flex-1 flex-col gap-3 p-5"
+          role="status"
+          aria-label={commonCopy.loading}
+        >
           <div className="h-10 w-2/3 animate-pulse rounded-2xl bg-surface-2" />
           <div className="ml-auto h-10 w-1/2 animate-pulse rounded-2xl bg-surface-2" />
           <div className="h-10 w-3/5 animate-pulse rounded-2xl bg-surface-2" />

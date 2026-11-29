@@ -1,5 +1,7 @@
 import type { GlyphName } from '@/components/icons/glyphs';
+import { localized } from '@/lib/i18n';
 import type { Status } from '@/types/protocol';
+import { hostCopyEn, statusLabelEn, statusShortEn } from './copy.en';
 
 /** Host-facing copy, ported from the prototype's teacher.html (deviations: CLAUDE.md §5.6). */
 export const statusGlyph: Record<Status, GlyphName> = {
@@ -10,21 +12,27 @@ export const statusGlyph: Record<Status, GlyphName> = {
 };
 
 /** Short status for narrow screens. */
-export const statusShort: Record<Status, string> = {
+const statusShortJa: Record<Status, string> = {
   WAITING: '待機中',
   ANSWERING: '回答受付中',
   MATCHED: '教え合い中',
   ENDED: '授業終了',
 };
 
-export const statusLabel: Record<Status, string> = {
+const statusLabelJa: Record<Status, string> = {
   WAITING: '待機中（入室受付）',
   ANSWERING: '回答受付中',
   MATCHED: '教え合い中',
   ENDED: '授業終了',
 };
 
-export const hostCopy = {
+export interface GroupSizeOption {
+  value: number | null;
+  label: string;
+  title?: string;
+}
+
+const hostCopyJa = {
   headerTitle: (status: Status, title: string) =>
     `${status === 'WAITING' ? '授業前' : title}（先生用）`,
   roomCodeLabel: '部屋番号',
@@ -231,7 +239,7 @@ export const hostCopy = {
     description:
       'マッチングすると自動でカウントダウンが始まり、先生と生徒の画面に残り時間が表示されます。授業中に手動で始めることもできます。',
     duration: '時間',
-    presets: [60, 120, 180, 300, 600] as const,
+    presets: [60, 120, 180, 300, 600] as readonly number[],
     start: (d: string) => `${d}のタイマーを開始`,
     startShort: '開始',
     extend: '1分のばす',
@@ -262,7 +270,7 @@ export const hostCopy = {
       { value: 4, label: '4人' },
       { value: 5, label: '5人' },
       { value: 6, label: '6人' },
-    ] as const,
+    ] as readonly GroupSizeOption[],
     short: (size: number | null) => (size === null ? 'おまかせ' : `${size}人`),
     applyOnRematch: 'グループの人数を変更しました。「組み直す」で反映されます',
   },
@@ -405,6 +413,34 @@ export const hostCopy = {
     close: '閉じる',
   },
 
+  misc: {
+    closeRoom: '部屋を閉じる',
+    joinAsStudent: '生徒として参加する',
+    participantsAria: (count: number, max: number) => `参加者 ${count}人（上限${max}人）を表示`,
+    segmentsAria: (parts: { key: string; count: number }[]) =>
+      parts.map((p) => `${p.key}: ${p.count}人`).join('、'),
+    peopleUnit: '人',
+    noAnswerAria: '未回答',
+    members: 'メンバー',
+    joinedStudents: '入室している生徒',
+    planItemAria: (n: number) => `${n}番目の問題`,
+    questionN: (n: number) => `第${n}問`,
+    orderSuffix: (_n: number) => '番目',
+    csvName: (date: string, code: string) => `TeachLoop_まとめ_${date}_${code}.csv`,
+  },
+
+  csv: {
+    title: 'TeachLoop 授業のまとめ',
+    date: '日付',
+    roomCode: '部屋番号',
+    joined: '参加人数',
+    rounds: '実施した問題数',
+    columns: ['問題', '回答人数', 'わかった', 'だいたいOK', '教えて', 'わかった率', '教え合い完了'],
+    recheckColumns: ['もう一回チェック回答', '理解が深まった（わかった以外の人のうち）'],
+    name: '名前',
+    choice: { ok: 'わかった', unsure: 'だいたいOK', help: '教えて' },
+  },
+
   terminal: {
     notHostTitle: 'この部屋の先生用画面を開けません',
     notHostBody:
@@ -418,4 +454,10 @@ export const hostCopy = {
     home: 'トップへもどる',
     closedToast: '部屋を閉じました',
   },
-} as const;
+};
+
+export type HostCopy = typeof hostCopyJa;
+
+export const hostCopy = localized({ ja: hostCopyJa, en: hostCopyEn });
+export const statusShort = localized({ ja: statusShortJa, en: statusShortEn });
+export const statusLabel = localized({ ja: statusLabelJa, en: statusLabelEn });

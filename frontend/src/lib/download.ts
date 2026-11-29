@@ -18,7 +18,5 @@ export function isoDate(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** 2026年11月29日 */
-export function jpDate(date: Date = new Date()): string {
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-}
+/** 2026年11月29日 / November 29, 2026 (follows the UI language). */
+export { longDate as jpDate } from './commonCopy';

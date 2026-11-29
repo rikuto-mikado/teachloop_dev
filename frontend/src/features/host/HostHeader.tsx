@@ -1,4 +1,13 @@
-import { Copy, Lock, LockOpen, MoreHorizontal, Users, XCircle } from 'lucide-react';
+import {
+  Copy,
+  Languages,
+  SunMoon,
+  Lock,
+  LockOpen,
+  MoreHorizontal,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import { Glyph } from '@/components/icons/Glyph';
 import { Link } from 'react-router';
 import { LogoMark } from '@/components/Logo';
@@ -10,12 +19,23 @@ import type { Status, TeacherView } from '@/types/protocol';
 import { hostCopy, statusGlyph, statusLabel, statusShort } from './copy';
 import type { BusyKey } from './HostConsole';
 import { formatRoomCode } from './logic';
+import { commonCopy } from '@/lib/commonCopy';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { getLang, setLang } from '@/lib/i18n';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
+import { setTheme, useTheme, type ThemeChoice } from '@/lib/theme';
 
 const PILL: Record<Status, string> = {
   WAITING: 'bg-surface-3 text-ink-2',
   ANSWERING: 'bg-unsure-soft text-unsure-ink',
   MATCHED: 'bg-ok-soft text-ok-ink',
   ENDED: 'bg-danger-soft text-danger-ink',
+};
+
+const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = {
+  system: 'light',
+  light: 'dark',
+  dark: 'system',
 };
 
 export function HostHeader({
@@ -47,13 +67,14 @@ export function HostHeader({
   onToggleLock: (locked: boolean) => void;
   onCloseRoom: () => void;
 }) {
+  const theme = useTheme();
   const locked = view?.isLocked ?? false;
   const full = view ? view.participantCount >= view.maxParticipants : false;
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-md print:hidden">
+    <header className="glass-bar sticky top-0 z-20 border-b border-line/70 print:hidden">
       <div className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 py-2.5 sm:gap-3 sm:py-3 lg:gap-2 lg:px-8 lg:py-2">
         <div className="flex items-center gap-x-3 gap-y-3 sm:flex-wrap sm:gap-x-4">
-          <Link to="/" className="rounded-sm" aria-label="TeachLoop トップへ">
+          <Link to="/" className="rounded-sm" aria-label={commonCopy.logoHome}>
             <LogoMark className="size-9" />
           </Link>
 
@@ -75,6 +96,8 @@ export function HostHeader({
 
           <div className="ml-auto flex items-center gap-2">
             <ConnectionDot state={connection} />
+            <ThemeSwitch className="hidden size-10 sm:grid" />
+            <LanguageSwitch compact className="hidden h-10 sm:inline-flex" />
             <button
               type="button"
               onClick={onShowParticipants}
@@ -84,7 +107,10 @@ export function HostHeader({
                   ? 'bg-help-soft text-help-ink ring-help/40'
                   : 'text-ink ring-line-strong hover:bg-surface-2',
               )}
-              aria-label={`参加者 ${view?.participantCount ?? 0}人（上限${view?.maxParticipants ?? 50}人）を表示`}
+              aria-label={hostCopy.misc.participantsAria(
+                view?.participantCount ?? 0,
+                view?.maxParticipants ?? 50,
+              )}
             >
               <Users className="hidden size-4 min-[360px]:block" aria-hidden="true" />
               <span aria-live="polite">
@@ -96,7 +122,19 @@ export function HostHeader({
               trigger={<MoreHorizontal className="size-5" aria-hidden="true" />}
               items={[
                 {
-                  label: '部屋を閉じる',
+                  // Phones: no room in the header, so the theme cycles from the menu.
+                  label: commonCopy.theme.menu(commonCopy.theme.names[theme]),
+                  icon: <SunMoon className="size-4" aria-hidden="true" />,
+                  onSelect: () => setTheme(NEXT_THEME[theme]),
+                },
+                {
+                  // Also here: on phones the header has no room for the language pill.
+                  label: commonCopy.language.switchTo,
+                  icon: <Languages className="size-4" aria-hidden="true" />,
+                  onSelect: () => setLang(getLang() === 'ja' ? 'en' : 'ja'),
+                },
+                {
+                  label: hostCopy.misc.closeRoom,
                   tone: 'danger',
                   icon: <XCircle className="size-4" aria-hidden="true" />,
                   onSelect: onCloseRoom,

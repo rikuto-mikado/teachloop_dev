@@ -12,6 +12,7 @@ import type { TeacherView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import type { BusyKey } from './HostConsole';
 import { upcoming } from './plan';
+import { commonCopy } from '@/lib/commonCopy';
 
 type Tone = 'brand' | 'help' | 'ok' | 'unsure' | 'neutral';
 
@@ -63,7 +64,10 @@ export function LessonSettings({
   const timerBusy = busy === 'host.set_timer';
 
   return (
-    <Card className={cn('flex min-w-0 flex-col px-4 pt-4 pb-2 sm:px-5 sm:pt-4.5', className)}>
+    <Card
+      variant="glass"
+      className={cn('flex min-w-0 flex-col px-4 pt-4 pb-2 sm:px-5 sm:pt-4.5', className)}
+    >
       <SectionTitle className="px-1 text-base">{s.title}</SectionTitle>
       <div className="mt-1 divide-y divide-line">
         <SettingRow
@@ -252,7 +256,7 @@ function SettingRow({
               {badge}
             </span>
           ) : null}
-          <InfoTip label={`${title}：${hostCopy.settings.more}`}>{info}</InfoTip>
+          <InfoTip label={`${title}${commonCopy.colon}${hostCopy.settings.more}`}>{info}</InfoTip>
         </div>
         <div
           className="flex min-h-6 min-w-0 items-center text-[13px] leading-snug font-bold text-muted"
