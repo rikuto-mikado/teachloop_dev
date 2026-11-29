@@ -47,6 +47,8 @@ export interface RoomSocketOptions<V> {
   onTerminal: (reason: TerminalReason) => void;
   /** Errors not tied to a request (e.g. rate limiting). */
   onUnsolicitedError?: (code: ErrorCode, message: string) => void;
+  /** The server's clock at `welcome` (epoch ms), for countdowns that must agree across devices. */
+  onWelcome?: (serverTime: number) => void;
   /** Injection points for tests. */
   createSocket?: (url: string) => WebSocket;
   random?: () => number;
@@ -231,6 +233,7 @@ export class RoomSocket<V> {
     if (!msg) return;
     switch (msg.type) {
       case 'welcome':
+        this.opts.onWelcome?.(msg.serverTime);
         this.welcomed = true;
         this.attempt = 0;
         this.rev = -1; // the server may have been restarted; accept its numbering

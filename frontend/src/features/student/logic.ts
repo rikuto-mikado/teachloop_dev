@@ -1,4 +1,4 @@
-import type { MatchInfo, Role, StudentView } from '@/types/protocol';
+import type { MatchInfo, RecordRow, Role, StudentView } from '@/types/protocol';
 import { studentCopy } from './copy';
 
 export type StudentScreen = 'lobby' | 'choose' | 'wait' | 'match' | 'noMatch' | 'ended';
@@ -69,4 +69,12 @@ export function cleanNameInput(raw: string): string {
     .trim()
     .slice(0, 20)
     .trim();
+}
+
+/** One line describing who the student worked with in an archived round. */
+export function recordLine(row: RecordRow): string {
+  const c = studentCopy.record;
+  if (row.groupType === 'all_help') return c.classWide;
+  if (row.groupNo === null || row.partners.length === 0 || row.role === null) return c.alone;
+  return `${studentCopy.match.group}${row.groupNo}・${c.with(row.partners)}${c.roleDone[row.role]}`;
 }

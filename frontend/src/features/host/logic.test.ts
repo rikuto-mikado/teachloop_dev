@@ -21,7 +21,7 @@ describe('barSegments', () => {
     });
     const [ok, unsure, help, none] = segs;
     expect(ok?.width).toBe(30);
-    expect(ok?.text).toBe('😄 わかった 60%');
+    expect(ok?.text).toBe('わかった 60%');
     expect(unsure?.width).toBe(10);
     expect(unsure?.text).toBe('20%'); // 5 % ≤ width < 12 %
     expect(help?.text).toBe('20%');
@@ -75,9 +75,14 @@ describe('summary helpers', () => {
       doneCount: 0,
     });
     expect(
-      averageOkRate({ totalJoined: 3, roundCount: 2, rounds: [round(1, 2), round(2, 2)] }),
+      averageOkRate({
+        totalJoined: 3,
+        roundCount: 2,
+        rounds: [round(1, 2), round(2, 2)],
+        students: [],
+      }),
     ).toBe('75%');
-    expect(averageOkRate({ totalJoined: 0, roundCount: 0, rounds: [] })).toBe('-');
+    expect(averageOkRate({ totalJoined: 0, roundCount: 0, rounds: [], students: [] })).toBe('-');
   });
 
   it('formats done cells and codes', () => {

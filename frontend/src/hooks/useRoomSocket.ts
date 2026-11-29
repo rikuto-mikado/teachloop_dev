@@ -8,6 +8,8 @@ export interface RoomSocketHandle<V> {
   connection: ConnectionState;
   terminal: TerminalReason | null;
   request: (action: ClientAction) => Promise<void>;
+  /** serverTime − Date.now(), measured at the last `welcome` (0 until then). */
+  clockOffset: number;
 }
 
 interface Options {
@@ -27,6 +29,7 @@ export function useRoomSocket<V>({
   const [view, setView] = useState<V | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const [terminal, setTerminal] = useState<TerminalReason | null>(null);
+  const [clockOffset, setClockOffset] = useState(0);
   const socketRef = useRef<RoomSocket<V> | null>(null);
   const helloRef = useRef(hello);
   const errorRef = useRef(onUnsolicitedError);
@@ -46,6 +49,9 @@ export function useRoomSocket<V>({
       },
       onConnection: setConnection,
       onTerminal: setTerminal,
+      onWelcome: (serverTime) => {
+        if (serverTime > 0) setClockOffset(serverTime - Date.now());
+      },
       onUnsolicitedError: (code, message) => errorRef.current?.(code, message),
     });
     socketRef.current = socket;
@@ -62,5 +68,5 @@ export function useRoomSocket<V>({
     return socket.request(action);
   }, []);
 
-  return { view, connection, terminal, request };
+  return { view, connection, terminal, request, clockOffset };
 }

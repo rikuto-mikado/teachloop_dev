@@ -90,7 +90,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       />
       {createPortal(
         <div
-          className="safe-px safe-pb pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2"
+          className="safe-px safe-pb pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 print:hidden"
           aria-live="polite"
           aria-atomic="false"
         >

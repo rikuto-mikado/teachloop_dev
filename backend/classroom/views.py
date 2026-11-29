@@ -60,8 +60,16 @@ async def health(request: HttpRequest) -> JsonResponse:
 
 @require_POST
 async def create_room(request: HttpRequest) -> JsonResponse:
-    if not room_creation_limiter.allow(_client_ip(request)):
-        return _error(ErrorCode.RATE_LIMITED)
+    ip = _client_ip(request)
+    if not room_creation_limiter.allow(ip):
+        wait = room_creation_limiter.retry_after(ip)
+        minutes = max(1, -(-wait // 60))
+        response = _error(
+            ErrorCode.RATE_LIMITED,
+            f"部屋の作成が短い時間に集中しています。約{minutes}分後にもう一度お試しください。",
+        )
+        response["Retry-After"] = str(wait)
+        return response
     _notify_expired()
     try:
         room = store.create()

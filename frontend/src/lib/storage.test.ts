@@ -23,4 +23,12 @@ describe('storage', () => {
     expect(storage.privacy()).toBe(false);
     spy.mockRestore();
   });
+
+  it('gives each demo room an unguessable, stable seed for its bots', () => {
+    const a = storage.demoSeed('111111');
+    expect(a).toMatch(/^[a-z0-9]{12}$/);
+    expect(storage.demoSeed('111111')).toBe(a);
+    expect(storage.demoSeed('222222')).not.toBe(a);
+    expect(a).not.toContain('111111');
+  });
 });

@@ -1,0 +1,186 @@
+import { Plus, TimerOff } from 'lucide-react';
+import { sound } from '@/lib/sound';
+import { useEffect, useRef } from 'react';
+import { Glyph } from '@/components/icons/Glyph';
+import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Segmented';
+import { cn } from '@/lib/cn';
+import { formatClock, formatDuration, useCountdown } from '@/lib/countdown';
+import type { TeacherView } from '@/types/protocol';
+import { hostCopy } from './copy';
+import type { BusyKey } from './HostConsole';
+
+/**
+ * The teaching timer while groups are formed: a big, projector-legible countdown with
+ * +1 min / stop, or (when none runs) a one-tap start with the room's default length.
+ */
+export function TimerControl({
+  view,
+  clockOffset,
+  busy,
+  offline,
+  onStart,
+  onExtend,
+  onStop,
+  onSettings,
+}: {
+  view: TeacherView;
+  clockOffset: number;
+  busy: BusyKey;
+  offline: boolean;
+  onStart: (seconds: number) => void;
+  onExtend: () => void;
+  onStop: () => void;
+  onSettings: (autoStart: boolean, seconds: number) => void;
+}) {
+  const t = hostCopy.timer;
+  const countdown = useCountdown(view.timer, clockOffset);
+  const expired = countdown?.expired ?? false;
+
+  // The time-up bell plays once, on the transition (not when the console opens late).
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (!expired) {
+      wasRunning.current = countdown !== null;
+      return;
+    }
+    if (wasRunning.current) sound.play('timeUp');
+    wasRunning.current = false;
+  }, [expired, countdown]);
+  const disabled = offline || busy !== null;
+  const { autoStart, seconds } = view.timerSettings;
+
+  if (!countdown) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-surface-2/70 p-3 ring-1 ring-line ring-inset">
+        <Button
+          variant="secondary"
+          loading={busy === 'host.timer_start'}
+          disabled={disabled}
+          onClick={() => onStart(seconds)}
+          icon={<Glyph name="stopwatch" className="size-5" />}
+        >
+          {t.start(formatDuration(seconds))}
+        </Button>
+        <DurationPicker
+          value={seconds}
+          disabled={disabled}
+          onChange={(next) => onSettings(autoStart, next)}
+        />
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-ink-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-(--brand)"
+            checked={autoStart}
+            disabled={disabled}
+            onChange={(e) => onSettings(e.target.checked, seconds)}
+          />
+          {t.autoNext}
+        </label>
+      </div>
+    );
+  }
+
+  const clock = formatClock(countdown.remainingMs);
+  const warn = !countdown.expired && countdown.remainingMs <= 30_000;
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg p-3 pl-4 ring-2 transition-colors ring-inset',
+        countdown.expired
+          ? 'bg-help-soft ring-help'
+          : warn
+            ? 'bg-help-soft/60 ring-help/50'
+            : 'bg-brand-soft/70 ring-brand/25',
+      )}
+    >
+      <div
+        className="flex min-w-0 items-center gap-3"
+        role="timer"
+        aria-label={t.ariaRemaining(clock)}
+      >
+        {countdown.expired ? (
+          <span className="animate-time-up text-2xl font-extrabold text-help-ink sm:text-3xl">
+            <Glyph name="alarm" className="mr-2 size-8" />
+            {t.timeUp}
+          </span>
+        ) : (
+          <>
+            <Glyph
+              name="stopwatch"
+              className={cn('size-7 shrink-0', warn ? 'text-help-ink' : 'text-brand-ink')}
+            />
+            <span className="text-sm font-bold text-muted">{t.remaining}</span>
+            <span
+              className={cn(
+                'tnum text-4xl leading-none font-extrabold sm:text-5xl',
+                warn ? 'text-help-ink' : 'text-brand-ink',
+              )}
+            >
+              {clock}
+            </span>
+          </>
+        )}
+      </div>
+      <div className="relative h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-surface/80">
+        <div
+          className={cn(
+            'absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-linear',
+            warn || countdown.expired ? 'bg-help' : 'bg-brand',
+          )}
+          style={{ width: `${countdown.fraction * 100}%` }}
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={busy === 'host.timer_extend'}
+          disabled={disabled}
+          onClick={onExtend}
+          icon={<Plus aria-hidden="true" />}
+        >
+          {t.extend}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          loading={busy === 'host.timer_stop'}
+          disabled={disabled}
+          onClick={onStop}
+          icon={<TimerOff aria-hidden="true" />}
+        >
+          {t.stop}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Timer length presets (1 / 2 / 3 / 5 / 10 min). */
+export function DurationPicker({
+  value,
+  onChange,
+  disabled,
+  className,
+}: {
+  value: number;
+  onChange: (seconds: number) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const t = hostCopy.timer;
+  return (
+    <Segmented
+      label={t.duration}
+      options={t.presets.map((preset) => ({
+        value: preset,
+        label: formatDuration(preset),
+      }))}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      className={className}
+    />
+  );
+}

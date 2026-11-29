@@ -32,7 +32,8 @@ export function HostTerminal({ kind }: { kind: 'unauthorized' | 'not_found' | 'c
   if (kind === 'unauthorized') {
     return (
       <MessageScreen
-        emoji="🔒"
+        icon="lock"
+        tone="neutral"
         title={t.notHostTitle}
         body={t.notHostBody}
         actions={
@@ -48,7 +49,8 @@ export function HostTerminal({ kind }: { kind: 'unauthorized' | 'not_found' | 'c
   }
   return (
     <MessageScreen
-      emoji={kind === 'closed' ? '👋' : '🔍'}
+      icon={kind === 'closed' ? 'wave' : 'search'}
+      tone={kind === 'closed' ? 'ok' : 'neutral'}
       title={kind === 'closed' ? t.closedTitle : t.notFoundTitle}
       body={kind === 'closed' ? t.closedBody : t.notFoundBody}
       actions={

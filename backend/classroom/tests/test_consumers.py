@@ -345,3 +345,40 @@ async def test_hub_forgets_connections_after_disconnect() -> None:
     await a.disconnect()
     await h.disconnect()
     assert hub.count(room.code) == 0
+
+
+async def test_plan_stays_with_the_host_and_timer_reaches_students() -> None:
+    room = store.create()
+    teacher = await host(room)
+    kid = await student(room, "student_plan_1", "はな")
+    other = await student(room, "student_plan_2", "そら")
+    await latest_state(teacher)
+    await latest_state(kid)
+
+    items = [{"id": "q1", "title": "一次関数"}, {"id": "q2", "title": "二次関数"}]
+    await teacher.send_json_to({"type": "host.set_plan", "items": items, "reqId": "p"})
+    await recv_until(teacher, "ack")
+    assert [p["title"] for p in (await latest_state(teacher))["plan"]] == ["一次関数", "二次関数"]
+    assert await kid.receive_nothing(timeout=0.15), "plan edits never reach students"
+
+    await teacher.send_json_to(
+        {"type": "host.start", "title": "一次関数", "planItemId": "q1", "reqId": "s"}
+    )
+    await recv_until(teacher, "ack")
+    for comm, choice in ((kid, "ok"), (other, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "a"})
+        await recv_until(comm, "ack")
+    await teacher.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(teacher, "ack")
+    await teacher.send_json_to({"type": "host.timer_start", "seconds": 120, "reqId": "t"})
+    await recv_until(teacher, "ack")
+
+    view = await latest_state(teacher)
+    assert view["plan"][0]["usedInRound"] == 1
+    assert view["timer"]["durationSec"] == 120
+    assert (await latest_state(kid))["timer"] == view["timer"]
+
+    await teacher.send_json_to({"type": "host.timer_extend", "seconds": 9999, "reqId": "x"})
+    assert (await recv_until(teacher, "error"))["code"] == "INVALID_INPUT"
+    for comm in (teacher, kid, other):
+        await comm.disconnect()

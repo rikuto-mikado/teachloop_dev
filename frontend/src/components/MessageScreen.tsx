@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { HeroIcon } from './icons/HeroIcon';
+import type { GlyphName } from './icons/glyphs';
 import { Card } from './ui/Card';
 import { Logo } from './Logo';
 
 /** Full-page message for terminal states (room closed, not found, removed, …). */
 export function MessageScreen({
-  emoji,
+  icon,
+  tone,
   title,
   body,
   actions,
 }: {
-  emoji: string;
+  icon: GlyphName;
+  tone?: 'brand' | 'ok' | 'help' | 'danger' | 'neutral';
   title: string;
   body?: ReactNode;
   actions?: ReactNode;
@@ -22,9 +26,7 @@ export function MessageScreen({
       </Link>
       <div className="flex w-full flex-1 items-center justify-center py-8">
         <Card className="w-full max-w-md animate-fade-up p-7 text-center sm:p-9">
-          <div className="mb-3 text-6xl" aria-hidden="true">
-            {emoji}
-          </div>
+          <HeroIcon name={icon} tone={tone} className="mb-5" />
           <h1 className="text-2xl font-extrabold tracking-tight text-balance">{title}</h1>
           {body ? <div className="mt-3 leading-relaxed text-pretty text-muted">{body}</div> : null}
           {actions ? <div className="mt-7 flex flex-col gap-2.5">{actions}</div> : null}

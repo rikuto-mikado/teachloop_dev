@@ -1,20 +1,36 @@
+import type { GlyphName } from '@/components/icons/glyphs';
 import type { Status } from '@/types/protocol';
 
 /** Host-facing copy, ported from the prototype's teacher.html (deviations: CLAUDE.md §5.6). */
+export const statusGlyph: Record<Status, GlyphName> = {
+  WAITING: 'hourglass',
+  ANSWERING: 'pencil',
+  MATCHED: 'pair',
+  ENDED: 'flag',
+};
+
+/** Short status for narrow screens. */
+export const statusShort: Record<Status, string> = {
+  WAITING: '待機中',
+  ANSWERING: '回答受付中',
+  MATCHED: '教え合い中',
+  ENDED: '授業終了',
+};
+
 export const statusLabel: Record<Status, string> = {
-  WAITING: '⏳ 待機中（入室受付）',
-  ANSWERING: '✍️ 回答受付中',
-  MATCHED: '🤝 教え合い中',
-  ENDED: '🏁 授業終了',
+  WAITING: '待機中（入室受付）',
+  ANSWERING: '回答受付中',
+  MATCHED: '教え合い中',
+  ENDED: '授業終了',
 };
 
 export const hostCopy = {
   headerTitle: (status: Status, title: string) =>
     `${status === 'WAITING' ? '授業前' : title}（先生用）`,
   roomCodeLabel: '部屋番号',
-  privacyOff: '👁️ 生徒名を隠す（プロジェクター投影用）',
-  privacyOn: '🙈 生徒名を表示する',
-  showQr: '📱 QRコード表示',
+  privacyOff: '生徒名を隠す（プロジェクター投影用）',
+  privacyOn: '生徒名を表示する',
+  showQr: 'QRコード表示',
   copyInvite: '招待URLをコピー',
   copied: '生徒用URLをコピーしました！',
   copyFailed: 'コピーできませんでした。URLを長押し（右クリック）してコピーしてください。',
@@ -38,12 +54,12 @@ export const hostCopy = {
     quickFillHint: '番号だけでもOKです',
     preview: (title: string) => `生徒の画面には「${title}」と表示されます。`,
     ctaBlocked: '問題名を入力すると押せます',
-    start: '🚀 授業スタート（第1問を開始）',
-    match: '🤝 マッチング開始！',
-    next: '➡️ 次の問題へ進む',
-    rematch: '🔀 組み直す',
-    reset: '🔄 待機室（最初）にリセット',
-    end: '🏁 授業を終了する',
+    start: '授業スタート（第1問を開始）',
+    match: 'マッチング開始！',
+    next: '次の問題へ進む',
+    rematch: '組み直す',
+    reset: '待機室（最初）にリセット',
+    end: '授業を終了する',
     hintWaiting: (n: number) => `現在 ${n} 人が入室しています。`,
     hintAnsweringEmpty: '回答が届くとマッチングできるようになります。',
     hintAnswering: (answered: number, joined: number) =>
@@ -92,11 +108,14 @@ export const hostCopy = {
   },
 
   lobby: {
-    title: '🚪 待機室',
+    title: '待機室',
     countSuffix: '人が入室中',
     empty: 'まだ誰も入室していません',
     hint: '生徒にURLかQRコードで入室してもらい、そろったら「授業スタート」を押してください。',
     howToJoin: '参加方法',
+    joinVia: (host: string) => `${host}/join を開いて番号を入力（QRなら読み取るだけ）`,
+    emptyShort: 'まだ誰も入室していません。QRコードを映して入室してもらいましょう。',
+    manage: '管理',
     howToJoinSteps: (host: string) => [
       `${host}/join を開く`,
       '部屋番号を入力する（QRコードなら読み取るだけ）',
@@ -108,34 +127,162 @@ export const hostCopy = {
     answered: '回答済み: ',
     joined: ' / 入室 ',
     peopleSuffix: ' 人',
-    segOk: '😄 わかった',
-    segUnsure: '🤔 だいたい',
-    segHelp: '🙋 教えて',
+    segOk: 'わかった',
+    segUnsure: 'だいたい',
+    segHelp: '教えて',
     segNone: (n: number) => `未回答 ${n}人`,
-    boxOk: (n: number) => `😄 わかった（教えられる）：${n}人`,
-    boxUnsure: (n: number) => `🤔 だいたいOK・確認したい：${n}人`,
-    boxHelp: (n: number) => `🙋 教えてほしい：${n}人`,
-    boxNone: (n: number) => `🤔 考え中・未回答：${n}人`,
+    boxOk: (n: number) => `わかった（教えられる）：${n}人`,
+    boxUnsure: (n: number) => `だいたいOK・確認したい：${n}人`,
+    boxHelp: (n: number) => `教えてほしい：${n}人`,
+    boxNone: (n: number) => `考え中・未回答：${n}人`,
     none: 'なし',
   },
 
   groups: {
-    title: '🤝 ペア・グループ一覧',
-    progress: (done: number, total: number) => `✅ 教え合い完了：${done} / ${total} グループ`,
+    title: 'ペア・グループ一覧',
+    progress: (done: number, total: number) => `教え合い完了：${done} / ${total} グループ`,
     group: (n: number) => `グループ ${n}`,
     allHelp: '全員で先生と確認',
-    done: '✅ 完了',
+    done: '完了',
     roles: { teach: '教える', learn: '教わる', share: '確認し合う' },
   },
 
   summary: {
-    title: '📊 今日の授業のまとめ',
+    title: '今日の授業のまとめ',
     joined: '参加人数',
     rounds: '実施した問題数',
     okRate: '平均「わかった」率',
-    columns: ['問題', '回答', '😄 わかった', '🤔 だいたい', '🙋 教えて', '教え合い完了'],
+    columns: ['問題', '回答', 'わかった', 'だいたい', '教えて', '教え合い完了'],
     answeredSuffix: '人',
     empty: '記録された回答はありません',
+    studentsTitle: '生徒ごとの回答',
+    studentsNote: '各問題で生徒がえらんだ理解度です（－は未回答）。',
+    studentColumn: '名前',
+    choiceLabel: { ok: 'わかった', unsure: 'だいたい', help: '教えて' },
+    noAnswer: '－',
+    download: 'CSVでダウンロード',
+    downloadHint: 'Excel・スプレッドシートで開けます',
+    print: '印刷・PDFで保存',
+    downloaded: 'まとめをダウンロードしました',
+    printTitle: (date: string) => `TeachLoop 授業のまとめ（${date}）`,
+  },
+
+  plan: {
+    title: '問題リスト',
+    description:
+      '授業で出す問題を前もって入れておくと、「次の問題」に自動で入ります。授業中もいつでも追加・並べ替えできます。',
+    open: '問題リスト',
+    edit: '編集',
+    fill: '問題を入れる',
+    more: (n: number) => `ほか ${n} 問`,
+    countBadge: (left: number, total: number) =>
+      total === 0
+        ? '未設定'
+        : left === 0
+          ? `${total}問・すべて出題済み`
+          : `残り ${left} / ${total}問`,
+    emptySettings: 'まだ問題が入っていません。授業の前にまとめて入れておけます。',
+    addPlaceholder: '問題名を入力して Enter',
+    pasteHint: '複数行をまとめて貼り付けると、1行ずつ追加されます',
+    add: '追加',
+    itemLabel: (n: number) => `${n}`,
+    used: (round: number) => `第${round}問で出題済み`,
+    moveUp: '上へ移動',
+    moveDown: '下へ移動',
+    remove: '削除',
+    save: (n: number) => (n === 0 ? 'リストを空にして保存' : `${n}問を保存`),
+    cancel: 'キャンセル',
+    saved: '問題リストを保存しました',
+    full: (max: number) => `問題リストは${max}問までです`,
+    discardConfirm: {
+      title: '変更を保存せずに閉じますか？',
+      description: '問題リストに加えた変更は失われます。',
+      confirmLabel: '保存せずに閉じる',
+    },
+    empty: '問題を入力して Enter で追加できます',
+    suggestionLabel: '問題リストから：',
+    linked: '問題リストの問題',
+  },
+
+  timer: {
+    label: '教え合いタイマー',
+    description:
+      'マッチングすると自動でカウントダウンが始まり、先生と生徒の画面に残り時間が表示されます。授業中に手動で始めることもできます。',
+    duration: '時間',
+    presets: [60, 120, 180, 300, 600] as const,
+    start: (d: string) => `${d}のタイマーを開始`,
+    startShort: '開始',
+    extend: '1分のばす',
+    stop: '停止',
+    remaining: 'のこり',
+    timeUp: '時間です',
+    autoNext: 'マッチングのたびに自動で開始',
+    settingsSaved: 'タイマーの設定を変更しました',
+    stopped: 'タイマーを止めました',
+    ariaRemaining: (clock: string) => `残り時間 ${clock}`,
+  },
+
+  groupSize: {
+    label: 'グループの人数',
+    description:
+      'おまかせは今まで通り、2〜3人のペア・小グループです。人数を選ぶと、教えられる人が各グループに入るようにそろえて分けます。',
+    options: [
+      { value: null, label: 'おまかせ', title: '2〜3人のペア・小グループ（おすすめ）' },
+      { value: 3, label: '3人' },
+      { value: 4, label: '4人' },
+      { value: 5, label: '5人' },
+      { value: 6, label: '6人' },
+    ] as const,
+    short: (size: number | null) => (size === null ? 'おまかせ' : `${size}人`),
+    applyOnRematch: 'グループの人数を変更しました。「組み直す」で反映されます',
+  },
+
+  settings: {
+    title: '授業の設定',
+    more: 'くわしい説明',
+    chatOn: '教え合いのあいだ、グループで話せます',
+    chatOff: '使わない',
+    timerOn: (d: string) => `マッチングで自動スタート・${d}`,
+    timerOff: '自動では始めない（授業中に手動で開始できます）',
+    sizeAuto: 'おまかせ（2〜3人のペア・小グループ）',
+    sizeFixed: (n: number) => `${n}人ずつのグループ`,
+    soundOn: '生徒のスマホで鳴らす',
+    soundOff: '鳴らさない',
+    planNext: (title: string) => `次：${title}`,
+    planEmpty: '授業の前にまとめて入れておけます',
+    planDone: 'すべて出題済み',
+  },
+
+  sound: {
+    label: '生徒の端末の効果音',
+    description:
+      'マッチングのときや時間になったときなどに、生徒のスマホで小さな効果音が鳴ります。生徒は自分の端末でもオフにできます。',
+    on: '生徒の端末の効果音をオンにしました',
+    off: '生徒の端末の効果音をオフにしました',
+    deviceOn: 'この端末の効果音：オン',
+    deviceOff: 'この端末の効果音：オフ',
+  },
+
+  marks: {
+    hint: '生徒の画面にも同じ色と文字が大きく表示されます',
+  },
+
+  demo: {
+    banner: 'デモモード',
+    bannerShort: '架空の生徒が自動で動きます。',
+    fixed: 'デモ用の問題',
+    fixedNote: 'デモでは問題は固定です。そのまま進めてみましょう。',
+    finish: '授業を終了してまとめを見る',
+    lastHint: 'デモの問題はここまでです。授業を終了して、まとめを見てみましょう。',
+    planLocked: 'デモでは変更できません',
+    bannerBody:
+      '架空の生徒が自動で参加・回答・教え合いをします。スマホでQRコードを読み取れば、あなたも生徒として参加できます。',
+    end: 'デモを終了',
+    endConfirm: {
+      title: 'デモを終了しますか？',
+      description: 'デモ用の部屋を閉じて、トップにもどります。',
+      confirmLabel: 'デモを終了',
+    },
   },
 
   participantsModal: {
@@ -152,14 +299,13 @@ export const hostCopy = {
   chat: {
     settingsTitle: '授業の設定',
     label: 'グループチャット',
-    labelWithEmoji: '💬 グループチャット',
     description:
       'ペア・グループのメンバーどうしで、教え合いのあいだだけ話せます。先生はすべてのチャットを見守れて、メッセージの削除もできます。',
     shortLabel: 'チャット',
     on: 'グループチャットをオンにしました',
     off: 'グループチャットをオフにしました',
     openGroup: (n: number) => (n > 0 ? `チャット（${n}）` : 'チャット'),
-    monitorTitle: (label: string) => `💬 ${label} のチャット`,
+    monitorTitle: (label: string) => `${label} のチャット`,
     monitorDescription: '生徒どうしのやりとりを見守れます。不適切なメッセージは削除できます。',
     offNotice: 'チャットはオフです。生徒は送信できません。',
     prevGroup: '前のグループ',
@@ -172,7 +318,7 @@ export const hostCopy = {
   },
 
   qr: {
-    title: '📱 カメラで読み取って入室しよう！',
+    title: 'カメラで読み取って入室しよう！',
     projection: '全画面で表示',
     exitProjection: '全画面を終了',
     copy: 'URLをコピー',

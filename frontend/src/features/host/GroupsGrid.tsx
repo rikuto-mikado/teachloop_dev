@@ -1,4 +1,7 @@
 import { MessageCircle } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
+import type { ReactNode } from 'react';
+import { GroupMarkBadge } from '@/components/group/GroupMarkBadge';
 import { Card, SectionTitle } from '@/components/ui/Card';
 import { Switch } from '@/components/ui/Switch';
 import { cn } from '@/lib/cn';
@@ -18,7 +21,13 @@ export function GroupsGrid({
   onToggleChat,
   chatBusy,
   offline,
+  timer,
+  onGroupSize,
+  groupSizeBusy,
 }: {
+  timer: ReactNode;
+  onGroupSize: (size: number | null) => void;
+  groupSizeBusy: boolean;
   view: TeacherView;
   onOpenChat: (groupNo: number) => void;
   onToggleChat: (enabled: boolean) => void;
@@ -27,27 +36,55 @@ export function GroupsGrid({
 }) {
   const g = hostCopy.groups;
   return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle>{g.title}</SectionTitle>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+    <Card className="min-w-0 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <SectionTitle className="mr-auto">
+          <Glyph name="pair" className="size-6 text-ok" />
+          {g.title}
+        </SectionTitle>
+        <span
+          className="tnum order-last inline-flex items-center gap-1.5 rounded-full bg-ok-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-ok-ink max-sm:order-none"
+          aria-live="polite"
+        >
+          <Glyph name="check" className="size-4" />
+          {g.progress(view.doneGroups, view.groups.length)}
+        </span>
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-5 gap-y-3 sm:w-auto sm:justify-start">
+          <span className="flex items-center gap-2 text-sm font-extrabold text-ink-2">
+            <Glyph name="people" className="size-5 text-unsure" />
+            <span className="sr-only sm:not-sr-only">{hostCopy.groupSize.label}</span>
+            <select
+              value={view.groupSize ?? ''}
+              disabled={offline || groupSizeBusy}
+              aria-label={hostCopy.groupSize.label}
+              onChange={(e) => onGroupSize(e.target.value === '' ? null : Number(e.target.value))}
+              className="h-8 rounded-sm bg-surface px-2 text-sm font-extrabold text-ink shadow-soft ring-1 ring-line ring-inset focus:ring-2 focus:ring-brand disabled:opacity-60"
+            >
+              {hostCopy.groupSize.options.map((o) => (
+                <option key={String(o.value)} value={o.value ?? ''}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </span>
           <Switch
+            className="flex-none"
             size="sm"
             checked={view.chatEnabled}
             onChange={onToggleChat}
             loading={chatBusy}
             disabled={offline}
-            label={hostCopy.chat.labelWithEmoji}
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Glyph name="chat" className="size-4 text-brand" />
+                {hostCopy.chat.label}
+              </span>
+            }
           />
-          <span
-            className="tnum rounded-full bg-ok-soft px-3 py-1.5 text-sm font-extrabold text-ok-ink"
-            aria-live="polite"
-          >
-            {g.progress(view.doneGroups, view.groups.length)}
-          </span>
         </div>
       </div>
-      <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+      <div className="mt-4">{timer}</div>
+      <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(15rem,100%),1fr))] gap-3">
         {view.groups.map((group) => (
           <li
             key={group.groupNo}
@@ -62,11 +99,17 @@ export function GroupsGrid({
                 group.done ? 'text-ok-ink' : 'text-unsure-ink',
               )}
             >
-              <span className={cn(group.groupType !== 'all_help' && 'tnum text-lg')}>
-                {group.groupType === 'all_help' ? g.allHelp : g.group(group.groupNo)}
+              <span className="flex min-w-0 items-center gap-2.5">
+                {group.groupType !== 'all_help' ? (
+                  <GroupMarkBadge groupNo={group.groupNo} size="md" />
+                ) : null}
+                <span className={cn(group.groupType !== 'all_help' && 'tnum text-lg')}>
+                  {group.groupType === 'all_help' ? g.allHelp : g.group(group.groupNo)}
+                </span>
               </span>
               {group.done ? (
-                <span className="animate-pop-in rounded-full bg-ok px-2.5 py-0.5 text-xs text-white dark:text-canvas">
+                <span className="inline-flex animate-pop-in items-center gap-1 rounded-full bg-ok py-0.5 pr-2.5 pl-1.5 text-xs text-white dark:text-canvas">
+                  <Glyph name="check" className="size-3.5" />
                   {g.done}
                 </span>
               ) : null}

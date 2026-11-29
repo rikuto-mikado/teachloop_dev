@@ -12,6 +12,7 @@ STUDENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")  # same as the prototype's 
 ROOM_CODE_RE = re.compile(r"^[0-9]{6}$")
 HOST_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
 PARTICIPANT_ID_RE = re.compile(r"^[a-f0-9]{8,32}$")
+PLAN_ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
 _WHITESPACE_CONTROLS = re.compile(r"[\r\n\t]")
 # C0/C1 controls, zero-width & bidi overrides that could garble a projector view.
@@ -59,6 +60,10 @@ def is_host_token(value: object) -> bool:
 
 def is_participant_id(value: object) -> bool:
     return isinstance(value, str) and PARTICIPANT_ID_RE.fullmatch(value) is not None
+
+
+def is_plan_item_id(value: object) -> bool:
+    return isinstance(value, str) and PLAN_ITEM_ID_RE.fullmatch(value) is not None
 
 
 def parse_choice(value: object) -> Choice | None:

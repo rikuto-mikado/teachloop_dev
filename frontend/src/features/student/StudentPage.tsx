@@ -59,7 +59,8 @@ export function StudentTerminal({
     case 'closed':
       return (
         <MessageScreen
-          emoji="👋"
+          icon="wave"
+          tone="ok"
           title={t.closedTitle}
           body={t.closedBody}
           actions={
@@ -73,7 +74,8 @@ export function StudentTerminal({
     case 'removed':
       return (
         <MessageScreen
-          emoji="🚪"
+          icon="door"
+          tone="neutral"
           title={t.removedTitle}
           body={t.removedBody}
           actions={
@@ -87,7 +89,8 @@ export function StudentTerminal({
     case 'not_found':
       return (
         <MessageScreen
-          emoji="🔍"
+          icon="search"
+          tone="neutral"
           title={t.notFoundTitle}
           body={t.notFoundBody}
           actions={
@@ -101,7 +104,8 @@ export function StudentTerminal({
     case 'rejected':
       return (
         <MessageScreen
-          emoji="⛔"
+          icon="stop"
+          tone="danger"
           title={t.rejectedTitle}
           body={message}
           actions={

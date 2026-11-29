@@ -1,4 +1,5 @@
-import { ArrowRight, DoorOpen, Presentation } from 'lucide-react';
+import { ArrowRight, DoorOpen, Play, Presentation } from 'lucide-react';
+import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Logo } from '@/components/Logo';
@@ -13,14 +14,15 @@ import { storage } from '@/lib/storage';
 export function LandingPage() {
   const navigate = useNavigate();
   const { toast } = useFeedback();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<'room' | 'demo' | null>(null);
 
-  const createRoom = async () => {
+  const createRoom = async (demo: boolean) => {
     if (creating) return;
-    setCreating(true);
+    setCreating(demo ? 'demo' : 'room');
     try {
       const { roomCode, hostToken } = await api.createRoom();
       storage.setHostToken(roomCode, hostToken);
+      if (demo) storage.setDemo(roomCode, 'new');
       void navigate(`/host/${roomCode}`);
     } catch (error) {
       toast(
@@ -29,7 +31,7 @@ export function LandingPage() {
           : '部屋を作成できませんでした。もう一度お試しください。',
         'error',
       );
-      setCreating(false);
+      setCreating(null);
     }
   };
 
@@ -58,8 +60,8 @@ export function LandingPage() {
 
         <div className="mt-10 grid gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-5">
           <ActionCard
-            onClick={() => void createRoom()}
-            busy={creating}
+            onClick={() => void createRoom(false)}
+            busy={creating === 'room'}
             tone="brand"
             icon={<Presentation className="size-7" aria-hidden="true" />}
             eyebrow="先生・進行役の方"
@@ -76,22 +78,51 @@ export function LandingPage() {
           />
         </div>
 
+        <div className="mt-5 flex justify-center sm:justify-start">
+          <button
+            type="button"
+            onClick={() => void createRoom(true)}
+            disabled={creating !== null}
+            className="group inline-flex items-center gap-2.5 rounded-full py-2 pr-4 pl-2 text-sm font-bold text-muted transition-colors hover:bg-surface/70 hover:text-ink disabled:opacity-60"
+          >
+            <span className="grid size-7 place-items-center rounded-full bg-surface text-brand shadow-soft ring-1 ring-line transition-transform group-hover:scale-105">
+              {creating === 'demo' ? (
+                <Spinner className="text-xs" />
+              ) : (
+                <Play className="size-3.5 translate-x-px fill-current" aria-hidden="true" />
+              )}
+            </span>
+            <span>
+              デモで試してみる
+              <span className="ml-2 hidden font-medium text-faint sm:inline">
+                架空の生徒が自動で動くので、1人で流れを体験できます
+              </span>
+            </span>
+          </button>
+        </div>
+
         <ol className="mt-12 grid gap-3 text-sm sm:grid-cols-3" aria-label="使い方">
           <HowStep
             n={1}
-            emoji="😄🤔🙋"
+            art={
+              <span className="flex -space-x-1.5">
+                <MoodFace mood="ok" className="size-6" />
+                <MoodFace mood="unsure" className="size-6" />
+                <MoodFace mood="help" className="size-6" />
+              </span>
+            }
             title="理解度をえらぶ"
             body="問題を解いたら、今の自分に近いものをタップ。"
           />
           <HowStep
             n={2}
-            emoji="🤝"
+            art={<Glyph name="pair" className="size-6 text-ok" />}
             title="ペアが自動で決まる"
             body="「わかった」と「教えてほしい」を先生がワンボタンでマッチング。"
           />
           <HowStep
             n={3}
-            emoji="🙌"
+            art={<Glyph name="highFive" className="size-6 text-help" />}
             title="教え合う"
             body="終わったら完了ボタン。先生の画面にすぐ反映されます。"
           />
@@ -166,12 +197,12 @@ function ActionCard({
 
 function HowStep({
   n,
-  emoji,
+  art,
   title,
   body,
 }: {
   n: number;
-  emoji: string;
+  art: ReactNode;
   title: string;
   body: string;
 }) {
@@ -182,8 +213,8 @@ function HowStep({
           {n}
         </span>
         {title}
-        <span className="ml-auto text-lg" aria-hidden="true">
-          {emoji}
+        <span className="ml-auto" aria-hidden="true">
+          {art}
         </span>
       </div>
       <p className="mt-1.5 leading-relaxed text-muted">{body}</p>

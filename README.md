@@ -10,6 +10,14 @@ Students tap one of three choices: **😄 Got it**, **🤔 Mostly OK** or **🙋
 - **Live comprehension check**: a stacked bar and name lists update in real time as answers come in.
 - **Automatic peer matching**: pairs or small groups built from the answers, with roles (teach / learn / check together).
 - **Group chat (optional)**: lets group members talk only while they are teaching each other. The teacher can read every chat, post in any group, delete messages, and turn chat off at any time.
+- **Find your partner**: every group gets a color and a letter (red A, blue B, …). When pairs are announced, each phone shows its group's mark full screen, so students find each other by holding up their phones.
+- **Question plan**: enter the lesson's questions in advance (paste a whole list). The next question fills in automatically, and you can add, reorder, or edit questions during class.
+- **Teaching timer**: an optional countdown that starts when groups are formed, shown on the teacher's screen and every phone. The teacher can also start, extend, or stop it during class.
+- **Demo mode**: try the whole flow alone. Simulated students join, answer, chat, and finish teaching.
+- **Group size**: automatic pairs and small groups (default), or groups of 3–6 with someone who can teach in every group.
+- **Sound effects**: soft synthesized cues for new questions, matching, finishing and time up. The teacher can silence students' devices, and everyone can mute their own.
+- **Original icons**: the app uses its own icon set and characters instead of emoji.
+- **Downloads**: the teacher can download the class summary as CSV (opens in Excel) or print it as PDF. Students can save their own record of the class as an image.
 - **Teacher controls**:
   - close admissions anytime (up to 50 students)
   - remove a participant

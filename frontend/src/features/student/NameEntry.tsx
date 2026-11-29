@@ -1,4 +1,5 @@
 import { useId, useState, type SyntheticEvent } from 'react';
+import { HeroIcon } from '@/components/icons/HeroIcon';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { NAME_MAX_LEN } from '@/types/protocol';
@@ -41,9 +42,7 @@ export function NameEntry({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col items-center text-center">
-      <div className="mb-2 text-6xl" aria-hidden="true">
-        {c.emoji}
-      </div>
+      <HeroIcon name={c.glyph} className="mb-4" />
       <h1 className="text-2xl font-extrabold tracking-tight">{c.title}</h1>
       <label htmlFor={inputId} className="mt-2 text-[15px] leading-relaxed text-muted">
         {c.sub}

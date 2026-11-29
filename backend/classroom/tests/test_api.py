@@ -48,15 +48,21 @@ async def test_lookup_not_found() -> None:
 
 async def test_create_rate_limit() -> None:
     client = AsyncClient()
-    for _ in range(10):
+    # A school sharing one IP can open 30 rooms at once.
+    for _ in range(30):
         assert (await client.post("/api/rooms/")).status_code == 201
     res = await client.post("/api/rooms/")
     assert res.status_code == 429
     assert res.json()["error"]["code"] == "RATE_LIMITED"
+    # It says how long to wait (one more room is allowed every minute).
+    assert res.json()["error"]["message"] == (
+        "部屋の作成が短い時間に集中しています。約1分後にもう一度お試しください。"
+    )
+    assert 0 < int(res["Retry-After"]) <= 60
     # A different client IP is unaffected.
     res = await client.post("/api/rooms/", headers={"X-Forwarded-For": "203.0.113.9"})
     assert res.status_code == 201
-    assert len(store) == 11
+    assert len(store) == 31
 
 
 async def test_lookup_rate_limit() -> None:

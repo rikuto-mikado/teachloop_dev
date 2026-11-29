@@ -34,10 +34,12 @@ describe('ChatComposer', () => {
 
   it('sends quick phrases in one tap without touching the draft', async () => {
     const onSend = vi.fn(() => Promise.resolve(true));
-    render(<ChatComposer onSend={onSend} quickPhrases={['👍 わかった！']} />);
+    render(
+      <ChatComposer onSend={onSend} quickPhrases={[{ glyph: 'thumbsUp', text: 'わかった！' }]} />,
+    );
     await userEvent.type(screen.getByRole('textbox'), '下書き');
-    await userEvent.click(screen.getByRole('button', { name: '👍 わかった！' }));
-    expect(onSend).toHaveBeenCalledWith('👍 わかった！');
+    await userEvent.click(screen.getByRole('button', { name: 'わかった！' }));
+    expect(onSend).toHaveBeenCalledWith('わかった！');
     expect(screen.getByRole('textbox')).toHaveValue('下書き');
   });
 

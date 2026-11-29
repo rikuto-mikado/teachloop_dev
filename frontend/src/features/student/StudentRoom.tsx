@@ -1,5 +1,9 @@
 import { AnimatePresence, m } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { sound } from '@/lib/sound';
+import { useSoundPreference } from '@/hooks/useSoundPreference';
+import { useLessonSounds } from '@/hooks/useLessonSounds';
+import { Glyph } from '@/components/icons/Glyph';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { Logo } from '@/components/Logo';
 import { Card } from '@/components/ui/Card';
@@ -13,6 +17,7 @@ import { AnswerWait } from './AnswerWait';
 import { ChoicePick } from './ChoicePick';
 import { studentCopy } from './copy';
 import { Ended } from './Ended';
+import { FindPartner } from './FindPartner';
 import { Lobby } from './Lobby';
 import { stepFor, studentScreen } from './logic';
 import { MatchResult } from './MatchResult';
@@ -39,7 +44,7 @@ export function StudentRoom({
     () => ({ type: 'hello', role: 'student', studentId, name: nameRef.current }) as const,
     [studentId],
   );
-  const { view, connection, terminal, request } = useRoomSocket<StudentView>({
+  const { view, connection, terminal, request, clockOffset } = useRoomSocket<StudentView>({
     roomCode,
     hello,
     onUnsolicitedError: (_code, message) => toast(message, 'error'),
@@ -57,6 +62,46 @@ export function StudentRoom({
     setTrackedKey(phaseKey);
     if (rechoosing) setRechoosing(false);
   }
+
+  // The full-screen group mark opens by itself when new groups are announced (also on a
+  // rematch), but not when the page is (re)loaded mid-activity. Derived during render.
+  const info = view?.status === 'MATCHED' ? view.matchInfo : null;
+  const findable = info !== null && info.groupType !== 'all_help' && info.partners.length > 0;
+  const groupKey = findable
+    ? `${view?.round}:${info.groupNo}:${info.partners.map((p) => p.name).join('|')}`
+    : '';
+  const [seenGroupKey, setSeenGroupKey] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  if (view && seenGroupKey === null) {
+    setSeenGroupKey(groupKey);
+  } else if (view && seenGroupKey !== groupKey) {
+    setSeenGroupKey(groupKey);
+    setFindOpen(groupKey !== '');
+  }
+
+  // Sound: the teacher can silence every student device; each student can mute theirs.
+  const soundPref = useSoundPreference(view?.soundEnabled ?? true);
+  const chat = info?.chat ?? null;
+  const lastOtherMessage = chat
+    ? chat.reduce((max, m) => (!m.mine && m.id > max ? m.id : max), 0)
+    : 0;
+  const soundKey = info
+    ? `${view?.round}:${info.groupNo}:${info.partners.map((p) => p.name).join('|')}`
+    : '';
+  const moment = useMemo(
+    () =>
+      view
+        ? {
+            status: view.status,
+            round: view.round,
+            groupsKey: soundKey,
+            doneCount: info?.done ? 1 : 0,
+            lastOtherMessage,
+          }
+        : null,
+    [view, info, soundKey, lastOtherMessage],
+  );
+  useLessonSounds(moment);
 
   // Vibrate only on the transition into MATCHED with a group (not on every render).
   const prevStatus = useRef<StudentView['status'] | null>(null);
@@ -133,6 +178,12 @@ export function StudentRoom({
   const step = screen ? stepFor(screen) : { current: 1 as const, allDone: false };
   const offline = connection !== 'open';
   const displayName = serverName || name;
+  const soundLabel =
+    view && !view.soundEnabled
+      ? studentCopy.sound.offByTeacher
+      : soundPref.on
+        ? studentCopy.sound.on
+        : studentCopy.sound.off;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -140,7 +191,23 @@ export function StudentRoom({
       <div className="safe-px safe-pb mx-auto flex w-full max-w-md flex-1 flex-col gap-3 pt-4">
         <div className="flex items-center justify-between px-1">
           <Logo size="sm" />
-          <span className="tnum text-xs font-bold text-faint">部屋 {roomCode}</span>
+          <span className="flex items-center gap-2">
+            <span className="tnum text-xs font-bold text-faint">部屋 {roomCode}</span>
+            <button
+              type="button"
+              onClick={soundPref.toggle}
+              disabled={view ? !view.soundEnabled : false}
+              aria-pressed={soundPref.on && (view?.soundEnabled ?? true)}
+              aria-label={soundLabel}
+              title={soundLabel}
+              className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+            >
+              <Glyph
+                name={soundPref.on && (view?.soundEnabled ?? true) ? 'soundOn' : 'soundOff'}
+                className="size-5"
+              />
+            </button>
+          </span>
         </div>
         <StepBar current={step.current} allDone={step.allDone} />
 
@@ -201,7 +268,9 @@ export function StudentRoom({
                       disabled={offline}
                       onPick={(choice) => {
                         void send({ type: 'student.answer', choice }, choice).then((ok) => {
-                          if (ok) setRechoosing(false);
+                          if (!ok) return;
+                          sound.play('select');
+                          setRechoosing(false);
                         });
                       }}
                       onCancel={
@@ -225,11 +294,19 @@ export function StudentRoom({
                       disabled={offline}
                       onDone={() => void send({ type: 'student.group_done' }, 'done')}
                       onChatSend={sendChat}
+                      timer={view.timer}
+                      clockOffset={clockOffset}
+                      onFind={findable ? () => setFindOpen(true) : null}
                     />
                   ) : screen === 'noMatch' ? (
                     <NoMatch />
                   ) : (
-                    <Ended onRename={() => setRenaming(true)} />
+                    <Ended
+                      onRename={() => setRenaming(true)}
+                      record={view.record ?? []}
+                      name={displayName}
+                      roomCode={roomCode}
+                    />
                   )}
                 </m.div>
               </AnimatePresence>
@@ -237,6 +314,14 @@ export function StudentRoom({
           </div>
         </Card>
       </div>
+      {info && findable ? (
+        <FindPartner
+          open={findOpen}
+          onClose={() => setFindOpen(false)}
+          groupNo={info.groupNo}
+          partners={info.partners}
+        />
+      ) : null}
     </div>
   );
 }

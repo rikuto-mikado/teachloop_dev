@@ -1,0 +1,195 @@
+import { WS_BASE_URL } from '@/lib/config';
+import { RoomSocket } from '@/lib/socket';
+import type { Choice, Role, StudentAction, StudentView } from '@/types/protocol';
+import { REPLIES, scriptFor, TEACHER_REPLIES, timeline, type Line } from './demoScript';
+
+/**
+ * Demo mode: simulated students that join the demo room over real WebSockets and play
+ * the student side (answer, chat a little, finish teaching). They speak the same protocol
+ * as phones do, so the teacher sees exactly what a real class looks like.
+ */
+
+const BOTS = [
+  { name: 'あおい', skill: 0.85 },
+  { name: 'はると', skill: 0.3 },
+  { name: 'ゆい', skill: 0.7 },
+  { name: 'そうた', skill: 0.15 },
+  { name: 'ひなた', skill: 0.55 },
+  { name: 'れん', skill: 0.9 },
+  { name: 'さくら', skill: 0.4 },
+  { name: 'いつき', skill: 0.6 },
+] as const;
+
+export const DEMO_BOT_COUNT = BOTS.length;
+const BOT_NAMES = new Set<string>(BOTS.map((b) => b.name));
+
+/** `seed` is random per demo room, so nobody can guess (and impersonate) a bot's id. */
+export function demoStudentId(seed: string, index: number): string {
+  return `demo_${seed}_${index}`;
+}
+
+/** Weighted pick: stronger students say "ok" more often, weaker ones "help". */
+export function pickChoice(skill: number, roll: number): Choice {
+  const ok = 0.15 + 0.6 * skill;
+  const help = Math.max(0.05, 0.6 - 0.55 * skill);
+  if (roll < ok) return 'ok';
+  if (roll < ok + help) return 'help';
+  return 'unsure';
+}
+
+const between = (min: number, max: number, random: () => number) =>
+  Math.round(min + random() * (max - min));
+
+class DemoBot {
+  private readonly socket: RoomSocket<StudentView>;
+  private phase = '';
+  private group = '';
+  private lastSeenMessage = 0;
+  private timers: ReturnType<typeof setTimeout>[] = [];
+
+  constructor(
+    roomCode: string,
+    seed: string,
+    index: number,
+    private readonly random: () => number,
+  ) {
+    const bot = BOTS[index] ?? BOTS[0];
+    this.socket = new RoomSocket<StudentView>({
+      url: `${WS_BASE_URL}/ws/rooms/${roomCode}/`,
+      hello: () => ({
+        type: 'hello',
+        role: 'student',
+        studentId: demoStudentId(seed, index),
+        name: bot.name,
+      }),
+      onState: (view) => this.onState(view, bot.skill),
+      onConnection: () => undefined,
+      onTerminal: () => this.stop(),
+    });
+  }
+
+  start(): void {
+    this.socket.start();
+  }
+
+  stop(): void {
+    this.clear();
+    this.socket.stop();
+  }
+
+  private clear(): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  private later(ms: number, action: () => void): void {
+    this.timers.push(setTimeout(action, ms));
+  }
+
+  private send(action: StudentAction): void {
+    this.socket.request(action).catch(() => undefined);
+  }
+
+  private onState(view: StudentView, skill: number): void {
+    const phase = `${view.round}:${view.status}`;
+    if (phase !== this.phase) {
+      this.phase = phase;
+      this.group = '';
+      this.clear();
+      if (view.status === 'ANSWERING' && view.myAnswer === null) {
+        // Some students think longer than others.
+        this.later(between(1500, 9000, this.random), () => {
+          this.send({ type: 'student.answer', choice: pickChoice(skill, this.random()) });
+        });
+      }
+    }
+
+    const info = view.matchInfo;
+    if (view.status !== 'MATCHED' || !info || info.partners.length === 0) return;
+    if (info.groupType === 'all_help') return;
+
+    const me = { name: view.myName, role: info.myRole };
+    const members = [me, ...info.partners];
+    const key = `${view.round}:${info.groupNo}:${members
+      .map((m) => m.name)
+      .sort()
+      .join('|')}`;
+    // Bots split the script by role slot; the first bot by name speaks for the group.
+    const bots = members.filter((m) => BOT_NAMES.has(m.name));
+    const slotOf = (member: { name: string; role: Role }) =>
+      bots
+        .filter((m) => m.role === member.role)
+        .map((m) => m.name)
+        .sort()
+        .indexOf(member.name);
+    const leader = bots.map((m) => m.name).sort()[0] === me.name;
+
+    if (key !== this.group) {
+      // New groups (incl. a rematch): plan this group's conversation.
+      this.group = key;
+      this.clear();
+      this.lastSeenMessage = Math.max(0, ...(info.chat ?? []).map((m) => m.id));
+      const has = (line: Line) => bots.filter((m) => m.role === line.role).length > line.slot;
+      const lines = timeline(scriptFor(view.title, info.groupType === 'teach_pair'), key, has);
+      if (info.chat !== null && !info.done) {
+        for (const line of lines) {
+          if (line.role === me.role && line.slot === slotOf(me)) {
+            this.later(line.at, () => {
+              this.send({ type: 'student.chat_send', text: line.text });
+            });
+          }
+        }
+      }
+      if (leader && !info.done) {
+        const talked = info.chat !== null ? (lines[lines.length - 1]?.at ?? 0) : 0;
+        const doneAt =
+          talked > 0
+            ? talked + between(3500, 7000, this.random)
+            : between(14_000, 36_000, this.random);
+        this.later(doneAt, () => {
+          this.send({ type: 'student.group_done' });
+        });
+      }
+      return;
+    }
+
+    // Someone real (a phone in the demo room, or the teacher) wrote: the leader answers.
+    for (const message of info.chat ?? []) {
+      if (message.id <= this.lastSeenMessage) continue;
+      this.lastSeenMessage = message.id;
+      if (!leader || message.mine || message.deleted) continue;
+      if (!message.fromTeacher && BOT_NAMES.has(message.name)) continue;
+      const pool = message.fromTeacher ? TEACHER_REPLIES : REPLIES;
+      const text = pool[Math.floor(this.random() * pool.length)] ?? pool[0];
+      this.later(between(2200, 4200, this.random), () => {
+        this.send({ type: 'student.chat_send', text });
+      });
+    }
+  }
+}
+
+/** Starts all bots with a staggered entrance; returns a stop function. */
+export function startDemoBots(
+  roomCode: string,
+  seed: string,
+  random: () => number = Math.random,
+): () => void {
+  const bots: DemoBot[] = [];
+  const joins: ReturnType<typeof setTimeout>[] = [];
+  BOTS.forEach((_, index) => {
+    joins.push(
+      setTimeout(
+        () => {
+          const bot = new DemoBot(roomCode, seed, index, random);
+          bots.push(bot);
+          bot.start();
+        },
+        600 + index * 650 + random() * 400,
+      ),
+    );
+  });
+  return () => {
+    for (const j of joins) clearTimeout(j);
+    for (const bot of bots) bot.stop();
+  };
+}

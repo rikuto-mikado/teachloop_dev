@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Glyph } from '@/components/icons/Glyph';
+import type { GlyphName } from '@/components/icons/glyphs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { ConfirmOptions } from '@/components/ui/feedback-context';
@@ -7,6 +9,7 @@ import type { HostAction, TeacherView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import type { BusyKey } from './HostConsole';
 import { cleanTitleInput } from './logic';
+import { upcoming } from './plan';
 import { QuestionTitleField } from './QuestionTitleField';
 
 type Act = (
@@ -20,31 +23,56 @@ export function ControlBar({
   busy,
   offline,
   act,
+  onOpenPlan,
+  locked = false,
 }: {
   view: TeacherView;
   busy: BusyKey;
   offline: boolean;
   act: Act;
+  onOpenPlan: () => void;
+  /** Demo: questions come only from the fixed plan; nothing can be typed or edited. */
+  locked?: boolean;
 }) {
   const c = hostCopy.control;
   const inputId = useId();
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // The title draft survives live updates and is cleared only when status/round changes.
+  const needsTitle = view.status === 'WAITING' || view.status === 'MATCHED';
+  const queue = upcoming(view.plan);
+  const next = queue[0] ?? null;
+
+  // The title draft survives live updates and is reset only when status/round changes.
+  // With a question plan, the next planned question is filled in (and linked, so the
+  // server marks it as asked). A plan edit refreshes the suggestion only while the field
+  // still holds untouched auto-filled text — never over what the teacher typed.
   const phaseKey = `${view.status}:${view.round}`;
+  const suggestionKey = next ? `${next.id}:${next.title}` : '';
   const [draft, setDraft] = useState('');
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  const [autoText, setAutoText] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
-  const [draftKey, setDraftKey] = useState(phaseKey);
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+  const [seenSuggestion, setSeenSuggestion] = useState(suggestionKey);
+
+  const fillFromPlan = () => {
+    const text = needsTitle && next ? next.title : '';
+    setDraft(text);
+    setLinkedId(text && next ? next.id : null);
+    setAutoText(text || null);
+  };
   if (draftKey !== phaseKey) {
     setDraftKey(phaseKey);
-    setDraft('');
+    setSeenSuggestion(suggestionKey);
     setTitleError(null);
     setShakeKey(0);
+    fillFromPlan();
+  } else if (seenSuggestion !== suggestionKey) {
+    setSeenSuggestion(suggestionKey);
+    if (draft === '' || draft === autoText) fillFromPlan();
   }
-
-  const needsTitle = view.status === 'WAITING' || view.status === 'MATCHED';
 
   // When a title becomes due (lobby, or right after matching), put the caret there so the
   // teacher can type the next question while students are busy. Only with a mouse/trackpad:
@@ -61,12 +89,31 @@ export function ControlBar({
 
   const changeDraft = (value: string) => {
     setDraft(value);
+    setAutoText(null);
+    if (!cleanTitleInput(value)) setLinkedId(null);
     if (titleError) setTitleError(null);
   };
 
+  const pickPlanItem = (id: string) => {
+    const item = view.plan.find((p) => p.id === id);
+    if (!item) return;
+    setDraft(item.title);
+    setLinkedId(item.id);
+    setAutoText(item.title);
+    if (titleError) setTitleError(null);
+  };
+
+  // Only a still-upcoming item is sent; anything else is just a typed title.
+  const typedPlanItemId =
+    linkedId !== null && queue.some((p) => p.id === linkedId) ? linkedId : undefined;
+  // Locked (demo): always the next planned question, exactly as written.
+  const sendTitle = locked ? (next?.title ?? '') : title;
+  const planItemId = locked ? next?.id : typedPlanItemId;
+  const lockedOut = locked && needsTitle && !next; // demo questions used up
+
   /** Blocked attempt: explain, shake and focus instead of failing silently. */
   const requireTitle = (): boolean => {
-    if (!needsTitle || title) return true;
+    if (!needsTitle || sendTitle || lockedOut) return true;
     setTitleError(c.titleRequired);
     setShakeKey((k) => k + 1);
     inputRef.current?.focus();
@@ -75,6 +122,7 @@ export function ControlBar({
 
   let cta: {
     label: string;
+    glyph: GlyphName;
     variant: 'primary' | 'ok' | 'dark';
     key: HostAction['type'];
     disabled?: boolean;
@@ -87,11 +135,12 @@ export function ControlBar({
       hint = c.hintWaiting(view.totalJoined);
       cta = {
         label: c.start,
+        glyph: 'rocket',
         variant: 'primary',
         key: 'host.start',
         run: () =>
           void act(
-            { type: 'host.start', title },
+            { type: 'host.start', title: sendTitle, planItemId },
             view.totalJoined === 0 ? { confirm: hostCopy.confirm.startEmpty } : undefined,
           ),
       };
@@ -103,6 +152,7 @@ export function ControlBar({
           : c.hintAnswering(view.totalAnswered, view.totalJoined);
       cta = {
         label: c.match,
+        glyph: 'pair',
         variant: 'primary',
         key: 'host.match',
         disabled: view.totalAnswered === 0,
@@ -114,18 +164,31 @@ export function ControlBar({
       };
       break;
     case 'MATCHED':
+      if (lockedOut) {
+        hint = hostCopy.demo.lastHint;
+        cta = {
+          label: hostCopy.demo.finish,
+          glyph: 'flag',
+          variant: 'dark',
+          key: 'host.end',
+          run: () => void act({ type: 'host.end' }),
+        };
+        break;
+      }
       hint = c.hintMatched;
       cta = {
         label: c.next,
+        glyph: 'next',
         variant: 'ok',
         key: 'host.next_round',
-        run: () => void act({ type: 'host.next_round', title }),
+        run: () => void act({ type: 'host.next_round', title: sendTitle, planItemId }),
       };
       break;
     case 'ENDED':
       hint = c.hintEnded;
       cta = {
         label: c.reset,
+        glyph: 'reset',
         variant: 'dark',
         key: 'host.reset',
         run: () => void act({ type: 'host.reset' }),
@@ -133,24 +196,31 @@ export function ControlBar({
       break;
   }
 
-  const blocked = needsTitle && !title;
+  const blocked = needsTitle && !lockedOut && !sendTitle;
 
   return (
-    <Card className="p-5 sm:p-6">
-      <h1 className="text-2xl font-extrabold tracking-tight text-balance break-all sm:text-3xl">
+    <Card className="p-4 sm:p-6">
+      <h1 className="text-xl font-extrabold tracking-tight text-balance break-all sm:text-3xl">
         {hostCopy.headerTitle(view.status, view.title)}
       </h1>
 
       <form
         noValidate
-        className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-start"
+        className="mt-3 flex flex-col gap-3 sm:mt-4 lg:flex-row lg:items-start"
         onSubmit={(e) => {
           e.preventDefault();
           if (disabled || cta.disabled) return;
           if (requireTitle()) cta.run();
         }}
       >
-        {needsTitle ? (
+        {needsTitle && locked ? (
+          next ? (
+            <LockedTitle
+              label={view.status === 'WAITING' ? c.titleLabelFirst : c.titleLabelNext(view.round)}
+              title={next.title}
+            />
+          ) : null
+        ) : needsTitle ? (
           <QuestionTitleField
             id={inputId}
             inputRef={inputRef}
@@ -158,9 +228,19 @@ export function ControlBar({
             value={draft}
             cleaned={title}
             onChange={changeDraft}
+            onQuickFill={(text) => {
+              changeDraft(text);
+              setLinkedId(null);
+            }}
             questionNumber={view.status === 'WAITING' ? 1 : view.round + 1}
             error={titleError}
             shakeKey={shakeKey}
+            suggestions={queue.filter((p) => p.id !== typedPlanItemId).slice(0, 3)}
+            onPickSuggestion={pickPlanItem}
+            linked={typedPlanItemId !== undefined}
+            planLeft={queue.length}
+            planTotal={view.plan.length}
+            onOpenPlan={onOpenPlan}
           />
         ) : null}
         <div className={cn('flex flex-col gap-3 sm:flex-row', needsTitle && 'lg:mt-[1.625rem]')}>
@@ -179,6 +259,7 @@ export function ControlBar({
               blocked && 'opacity-55 saturate-50 hover:opacity-70 active:scale-100',
             )}
             aria-describedby={hintId}
+            icon={<Glyph name={cta.glyph} className="size-6" />}
           >
             {cta.label}
           </Button>
@@ -191,6 +272,7 @@ export function ControlBar({
               onClick={() =>
                 void act({ type: 'host.match' }, { confirm: hostCopy.confirm.rematch })
               }
+              icon={<Glyph name="shuffle" className="size-6" />}
             >
               {c.rematch}
             </Button>
@@ -198,43 +280,68 @@ export function ControlBar({
         </div>
       </form>
 
-      <p id={hintId} className="mt-1 text-sm text-muted" aria-live="polite">
-        {hint}
-      </p>
-
-      {/* In ENDED the primary CTA already is "reset" and "end" does not apply. */}
-      {view.status !== 'ENDED' ? (
-        <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-          <Button
-            size="sm"
-            variant="danger-soft"
-            loading={busy === 'host.end'}
-            disabled={disabled}
-            onClick={() =>
-              void act(
-                { type: 'host.end' },
-                { confirm: { ...hostCopy.confirm.end, tone: 'danger' } },
-              )
-            }
-          >
-            {c.end}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            loading={busy === 'host.reset'}
-            disabled={disabled}
-            onClick={() =>
-              void act(
-                { type: 'host.reset' },
-                { confirm: { ...hostCopy.confirm.reset, tone: 'danger' } },
-              )
-            }
-          >
-            {c.reset}
-          </Button>
-        </div>
-      ) : null}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p id={hintId} className="min-w-0 flex-1 basis-56 text-sm text-muted" aria-live="polite">
+          {hint}
+        </p>
+        {/* In ENDED the primary CTA already is "reset" and "end" does not apply. */}
+        {view.status !== 'ENDED' ? (
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="sm"
+              variant="danger-soft"
+              loading={busy === 'host.end'}
+              disabled={disabled}
+              onClick={() =>
+                void act(
+                  { type: 'host.end' },
+                  { confirm: { ...hostCopy.confirm.end, tone: 'danger' } },
+                )
+              }
+              icon={<Glyph name="flag" className="size-4" />}
+            >
+              {c.end}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={busy === 'host.reset'}
+              disabled={disabled}
+              onClick={() =>
+                void act(
+                  { type: 'host.reset' },
+                  { confirm: { ...hostCopy.confirm.reset, tone: 'danger' } },
+                )
+              }
+              icon={<Glyph name="reset" className="size-4" />}
+            >
+              {c.reset}
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </Card>
+  );
+}
+
+/** Demo: the next question, fixed (read-only), in the place of the title field. */
+function LockedTitle({ label, title }: { label: string; title: string }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col lg:max-w-xl">
+      <span className="mb-1.5 flex items-center gap-2 px-0.5 text-sm font-extrabold text-ink-2">
+        {label}
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] leading-none font-extrabold text-brand-ink">
+          <Glyph name="lock" className="size-3" />
+          {hostCopy.demo.fixed}
+        </span>
+      </span>
+      <p
+        className="flex h-16 items-center rounded-md bg-surface-2 px-4 text-lg font-bold text-ink ring-2 ring-line ring-inset"
+        aria-readonly="true"
+      >
+        <span className="truncate">{title}</span>
+      </p>
+      <p className="mt-2 min-h-8 px-0.5 text-sm text-muted">{hostCopy.demo.fixedNote}</p>
+    </div>
   );
 }

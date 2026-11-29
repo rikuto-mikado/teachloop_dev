@@ -1,4 +1,5 @@
 import { ChevronRight, MessageCircle } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
 import { useState } from 'react';
 import { ChatComposer } from '@/components/chat/ChatComposer';
 import { ChatThread } from '@/components/chat/ChatThread';
@@ -69,7 +70,12 @@ export function GroupChat({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={`${chatCopy.title}（${groupLabel}）`}
+        title={
+          <span className="flex items-center gap-2">
+            <Glyph name="chat" className="size-6 text-brand" />
+            {`${chatCopy.title}（${groupLabel}）`}
+          </span>
+        }
         description={chatCopy.notice}
         size="md"
         className="h-[min(88dvh,760px)]"

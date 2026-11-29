@@ -94,6 +94,41 @@ export const storage = {
     writeRecordEntry('joinedRooms', roomCode, null);
   },
 
+  /** Rooms created as a demo (bots run in the host console). */
+  isDemo(roomCode: string): boolean {
+    return readRecord('demoRooms')[roomCode] !== undefined;
+  },
+  setDemo(roomCode: string, state: 'new' | 'seeded'): void {
+    writeRecordEntry('demoRooms', roomCode, state, 5);
+  },
+  demoState(roomCode: string): 'new' | 'seeded' | null {
+    const value = readRecord('demoRooms')[roomCode];
+    return value === 'new' || value === 'seeded' ? value : null;
+  },
+  forgetDemo(roomCode: string): void {
+    writeRecordEntry('demoRooms', roomCode, null);
+    writeRecordEntry('demoSeeds', roomCode, null);
+  },
+  /** Random per demo room: the simulated students' ids must not be guessable. */
+  demoSeed(roomCode: string): string {
+    const existing = readRecord('demoSeeds')[roomCode];
+    if (existing && /^[a-z0-9]{12}$/.test(existing)) return existing;
+    const seed = newStudentId()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(-12)
+      .padStart(12, '0');
+    writeRecordEntry('demoSeeds', roomCode, seed, 5);
+    return seed;
+  },
+
+  /** This device's sound effects preference (on unless turned off). */
+  soundOn(): boolean {
+    return read('sound') !== '0';
+  },
+  setSoundOn(on: boolean): void {
+    write('sound', on ? '1' : '0');
+  },
+
   privacy(): boolean {
     return read('privacy') === '1';
   },

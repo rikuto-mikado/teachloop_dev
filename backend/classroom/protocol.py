@@ -16,6 +16,13 @@ CHAT_MAX_LEN = 200
 CHAT_MAX_MESSAGES = 60  # per group; the oldest are dropped
 CHAT_BURST = 5  # messages …
 CHAT_BURST_SECONDS = 5.0  # … per this window, per connection
+GROUP_SIZE_MIN = 3  # teacher-chosen group size (None = automatic, the prototype's pairs)
+GROUP_SIZE_MAX = 6
+PLAN_MAX_ITEMS = 30  # question plan entries per room
+MAX_ARCHIVED_ROUNDS = 100  # per session; the oldest are dropped (memory guard)
+TIMER_MIN_SECONDS = 30
+TIMER_MAX_SECONDS = 60 * 60
+TIMER_DEFAULT_SECONDS = 3 * 60
 ROOM_TTL_SECONDS = 12 * 60 * 60
 HELLO_TIMEOUT_SECONDS = 5.0
 
@@ -106,6 +113,34 @@ class MatchInfo(TypedDict):
     chat: list[ChatMessageView] | None
 
 
+class TimerView(TypedDict):
+    endsAt: int  # epoch ms (server clock); the time is up once it has passed
+    durationSec: int  # total length including extensions (for progress displays)
+
+
+class TimerSettings(TypedDict):
+    autoStart: bool  # start a timer automatically whenever groups are formed
+    seconds: int
+
+
+class PlanItem(TypedDict):
+    id: str
+    title: str
+    usedInRound: int | None  # the round it was asked in; None = not asked yet
+
+
+class RecordRow(TypedDict):
+    """One archived round, from one student's point of view (their own data only)."""
+
+    round: int
+    title: str
+    choice: Choice
+    groupNo: int | None
+    groupType: GroupType | None
+    role: Role | None
+    partners: list[str]
+
+
 class StudentView(TypedDict):
     roomCode: str
     round: int
@@ -113,12 +148,15 @@ class StudentView(TypedDict):
     title: str
     isLocked: bool
     chatEnabled: bool
+    soundEnabled: bool  # the teacher allows sound effects on students' devices
     isRegistered: bool
     myName: str
     totalJoined: int
     totalAnswered: int
     myAnswer: Choice | None
     matchInfo: MatchInfo | None
+    timer: TimerView | None  # only while MATCHED
+    record: list[RecordRow] | None  # only while ENDED: this student's own answers
 
 
 class ParticipantView(TypedDict):
@@ -151,10 +189,16 @@ class RoundSummary(TypedDict):
     doneCount: int
 
 
+class StudentSummary(TypedDict):
+    name: str
+    choices: list[Choice | None]  # aligned with SessionSummary.rounds
+
+
 class SessionSummary(TypedDict):
     totalJoined: int
     roundCount: int
     rounds: list[RoundSummary]
+    students: list[StudentSummary]
 
 
 class WatchedChat(TypedDict):
@@ -181,6 +225,11 @@ class TeacherView(TypedDict):
     groups: list[GroupView]
     doneGroups: int
     summary: SessionSummary | None
+    plan: list[PlanItem]
+    groupSize: int | None  # None = automatic (pairs / trios, the prototype's algorithm)
+    soundEnabled: bool
+    timerSettings: TimerSettings
+    timer: TimerView | None
     # The one group chat this host connection is watching (host.watch_chat), if any.
     watchedChat: WatchedChat | None
 

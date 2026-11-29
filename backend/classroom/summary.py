@@ -1,10 +1,13 @@
-"""Port of ``buildSessionSummary_``: per-round totals of the current session."""
+"""Port of ``buildSessionSummary_``: per-round totals of the current session.
+
+Adds a per-student answer table (new; for the teacher's download).
+"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .protocol import RoundSummary, SessionSummary
+from .protocol import Choice, RoundSummary, SessionSummary, StudentSummary
 
 if TYPE_CHECKING:
     from .store import Room
@@ -12,8 +15,26 @@ if TYPE_CHECKING:
 
 def build_summary(room: Room) -> SessionSummary:
     rounds = sorted(room.history, key=lambda r: r["round"])
+    column = {r["round"]: i for i, r in enumerate(rounds)}
+
+    # Current participants in join order, then students who answered but have since left.
+    order = list(room.participants)
+    order += [sid for sid in room.records if sid not in room.participants]
+    students: list[StudentSummary] = []
+    for sid in order:
+        entries = room.records.get(sid, [])
+        participant = room.participants.get(sid)
+        name = participant.name if participant else entries[-1].name
+        choices: list[Choice | None] = [None] * len(rounds)
+        for entry in entries:
+            index = column.get(entry.round)
+            if index is not None:
+                choices[index] = entry.choice
+        students.append(StudentSummary(name=name, choices=choices))
+
     return SessionSummary(
         totalJoined=len(room.participants),
         roundCount=len(rounds),
         rounds=[RoundSummary(**r) for r in rounds],
+        students=students,
     )

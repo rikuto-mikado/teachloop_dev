@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/Card';
+import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { cn } from '@/lib/cn';
 import type { TeacherView } from '@/types/protocol';
 import { hostCopy } from './copy';
@@ -77,7 +78,8 @@ export function LiveStats({ view }: { view: TeacherView }) {
             )}
             style={{ width: `${seg.width}%` }}
           >
-            <span className="tnum px-1">{seg.text}</span>
+            <span className="tnum hidden px-1 sm:inline">{seg.text}</span>
+            <span className="tnum px-0.5 text-xs sm:hidden">{seg.short}</span>
           </div>
         ))}
       </div>
@@ -85,7 +87,12 @@ export function LiveStats({ view }: { view: TeacherView }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {boxes.map((box) => (
           <section key={box.key} className={cn('rounded-lg p-4 ring-1 ring-inset', BOX[box.key])}>
-            <h3 className="tnum text-[15px] font-extrabold text-ink">
+            <h3 className="tnum flex flex-wrap items-center gap-x-2 text-[15px] font-extrabold text-ink">
+              {box.key === 'none' ? (
+                <Glyph name="hourglass" className="size-6 text-muted" />
+              ) : (
+                <MoodFace mood={box.key} className="size-7" />
+              )}
               {box.title}
               {box.pct !== null ? (
                 <span className="ml-1.5 font-semibold text-muted">{box.pct}%</span>

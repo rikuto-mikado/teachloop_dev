@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { MoodFace } from '@/components/icons/Glyph';
 import { cn } from '@/lib/cn';
 import { CHOICES, type Choice } from '@/types/protocol';
 import { choiceCopy, studentCopy } from './copy';
@@ -64,9 +65,7 @@ export function ChoicePick({
                 busy && !isSending && 'opacity-50',
               )}
             >
-              <span className="text-[2.5rem] leading-none" aria-hidden="true">
-                {copy.emoji}
-              </span>
+              <MoodFace mood={choice} className="size-14 drop-shadow-sm" />
               <span className="flex flex-col">
                 <span className="text-xl font-extrabold">{copy.label}</span>
                 <span className="mt-0.5 text-sm font-bold opacity-80">{copy.sub}</span>

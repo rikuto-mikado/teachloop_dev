@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { demoStudentId, pickChoice } from './demoBots';
+
+describe('demo bots', () => {
+  it('use student ids the server accepts', () => {
+    expect(demoStudentId('k3j9x0a1b2c3', 7)).toMatch(/^[A-Za-z0-9_-]{4,64}$/);
+  });
+
+  it('answer according to their skill', () => {
+    const rolls = Array.from({ length: 100 }, (_, i) => i / 100);
+    const share = (skill: number, choice: string) =>
+      rolls.filter((r) => pickChoice(skill, r) === choice).length;
+    expect(share(0.9, 'ok')).toBeGreaterThan(share(0.1, 'ok'));
+    expect(share(0.1, 'help')).toBeGreaterThan(share(0.9, 'help'));
+    // Every kind of answer appears at some skill level, so matching has something to do.
+    expect(share(0.5, 'unsure')).toBeGreaterThan(0);
+  });
+});
+
+describe('demo conversations', () => {
+  it('keeps the fixed questions within the title limit', async () => {
+    const { DEMO_PLAN } = await import('./demoScript');
+    for (const q of DEMO_PLAN) expect(q.length).toBeLessThanOrEqual(40);
+  });
+
+  it('times every line in order, the same for every bot, and skips missing speakers', async () => {
+    const { scriptFor, timeline } = await import('./demoScript');
+    const lines = scriptFor('数学I 教科書p.42 問題5を解こう', true);
+    const all = timeline(lines, 'g1', () => true);
+    expect(all.length).toBe(lines.length);
+    const times = all.map((l) => l.at);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBe(times.length);
+    expect(timeline(lines, 'g1', () => true)).toEqual(all); // deterministic
+    const pair = timeline(lines, 'g1', (l) => l.slot === 0); // no second learner
+    expect(pair.every((l) => l.slot === 0)).toBe(true);
+    expect(pair.length).toBeLessThan(all.length);
+  });
+
+  it('uses a matching script per question and a generic one otherwise', async () => {
+    const { scriptFor } = await import('./demoScript');
+    expect(scriptFor('地震に備えて避難グッズをそろえる大切さを考えよう', true)[0]?.text).toContain(
+      '避難グッズ',
+    );
+    expect(scriptFor('自由な問題', false).length).toBeGreaterThan(2);
+  });
+});

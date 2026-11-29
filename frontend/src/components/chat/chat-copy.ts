@@ -1,6 +1,6 @@
 /** Copy shared by the student chat and the teacher's chat monitor. */
 export const chatCopy = {
-  title: '💬 グループチャット',
+  title: 'グループチャット',
   open: 'グループチャット',
   teacherName: '先生',
   deleted: '先生がこのメッセージを削除しました',
@@ -13,10 +13,10 @@ export const chatCopy = {
   newMessages: '新しいメッセージ',
   turnedOff: '先生がチャットをオフにしました。',
   quickPhrases: [
-    '🙋 どこがわからない？',
-    '👍 わかった！',
-    '🙏 もう一回説明して',
-    '😊 ありがとう！',
+    { glyph: 'askBubble', text: 'どこがわからない？' },
+    { glyph: 'thumbsUp', text: 'わかった！' },
+    { glyph: 'replay', text: 'もう一回説明して' },
+    { glyph: 'heart', text: 'ありがとう！' },
   ],
   unread: (n: number) => `未読 ${n}件`,
 } as const;

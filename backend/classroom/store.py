@@ -19,15 +19,24 @@ from . import matching
 from .protocol import (
     CHAT_MAX_MESSAGES,
     ERROR_MESSAGES,
+    GROUP_SIZE_MAX,
+    GROUP_SIZE_MIN,
+    MAX_ARCHIVED_ROUNDS,
     MAX_PARTICIPANTS,
     MAX_ROOMS,
+    PLAN_MAX_ITEMS,
     ROOM_TTL_SECONDS,
+    TIMER_DEFAULT_SECONDS,
+    TIMER_MAX_SECONDS,
+    TIMER_MIN_SECONDS,
     Choice,
     ErrorCode,
+    GroupType,
+    Role,
     RoundSummary,
     Status,
 )
-from .validators import clean_chat, clean_name, clean_title
+from .validators import clean_chat, clean_name, clean_title, is_plan_item_id
 
 
 class DomainError(Exception):
@@ -90,6 +99,46 @@ class MatchedGroup:
         return message
 
 
+@dataclass(slots=True)
+class PlanEntry:
+    """One question the teacher prepared. ``used_in_round`` is set when it is asked."""
+
+    id: str
+    title: str
+    used_in_round: int | None = None
+
+
+@dataclass(slots=True)
+class RunningTimer:
+    ends_at_ms: int  # epoch ms, server clock
+    duration_sec: int  # including extensions
+
+
+@dataclass(slots=True)
+class RecordEntry:
+    """One archived round for one student (their own answer, group and partners)."""
+
+    round: int
+    title: str
+    name: str
+    choice: Choice
+    group_no: int | None
+    group_type: GroupType | None
+    role: Role | None
+    partners: list[str]
+
+
+TIMER_EXTEND_MAX_SECONDS = 10 * 60
+TIMER_NOT_NOW_MESSAGE = "タイマーは教え合いのあいだだけ使えます。"
+PLAN_TOO_LONG_MESSAGE = f"問題リストは{PLAN_MAX_ITEMS}問までです。"
+
+
+def _seconds(value: object, low: int, high: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise DomainError(ErrorCode.INVALID_INPUT, "時間の指定が正しくありません。")
+    return value
+
+
 CHAT_OFF_MESSAGE = "チャットは今オフになっています。"
 CHAT_NOT_NOW_MESSAGE = "チャットは教え合いのあいだだけ使えます。"
 
@@ -139,6 +188,16 @@ class Room:
         # Students dropped by a reset while disconnected (e.g. a sleeping phone). They were
         # admitted before, so the lock must not shut them out of their own class.
         self._dropped_by_reset: set[str] = set()
+        # Room settings: survive rounds and resets.
+        self.plan: list[PlanEntry] = []
+        self.group_size: int | None = None  # None = automatic (prototype algorithm)
+        self.sound_enabled = True  # sound effects on students' devices
+        self.timer_auto_start = False
+        self.timer_seconds = TIMER_DEFAULT_SECONDS
+        # The teaching timer of the current groups (MATCHED only).
+        self.timer: RunningTimer | None = None
+        # Per-student archive of the current session (for downloads). Keyed by studentId.
+        self.records: dict[str, list[RecordEntry]] = {}
 
     # ------------------------------------------------------------------ helpers
 
@@ -305,6 +364,87 @@ class Room:
                 return
         raise DomainError(ErrorCode.INVALID_INPUT, "そのメッセージは見つかりませんでした。")
 
+    def set_plan(self, raw_items: object) -> None:
+        """Replace the question plan. Items keep their "asked" mark by id; empty titles drop."""
+        if not isinstance(raw_items, list):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        if len(raw_items) > PLAN_MAX_ITEMS:
+            raise DomainError(ErrorCode.INVALID_INPUT, PLAN_TOO_LONG_MESSAGE)
+        previous = {entry.id: entry for entry in self.plan}
+        plan: list[PlanEntry] = []
+        for raw in raw_items:
+            if not isinstance(raw, dict):
+                raise DomainError(ErrorCode.INVALID_INPUT)
+            item_id = raw.get("id")
+            if not is_plan_item_id(item_id) or any(e.id == item_id for e in plan):
+                raise DomainError(ErrorCode.INVALID_INPUT)
+            assert isinstance(item_id, str)  # noqa: S101 - narrowed by is_plan_item_id
+            title = clean_title(raw.get("title"))
+            if not title:
+                continue
+            old = previous.get(item_id)
+            plan.append(PlanEntry(item_id, title, old.used_in_round if old else None))
+        if plan != self.plan:
+            self.plan = plan
+            self._changed()
+
+    def _mark_plan_item(self, plan_item_id: object) -> None:
+        for entry in self.plan:
+            if entry.id == plan_item_id:
+                entry.used_in_round = self.round
+                return
+
+    def set_group_size(self, size: object) -> None:
+        if size is not None and (
+            isinstance(size, bool)
+            or not isinstance(size, int)
+            or not GROUP_SIZE_MIN <= size <= GROUP_SIZE_MAX
+        ):
+            raise DomainError(ErrorCode.INVALID_INPUT, "グループの人数が正しくありません。")
+        if size != self.group_size:
+            self.group_size = size
+            self._changed()
+
+    def set_sound(self, enabled: bool) -> None:
+        if self.sound_enabled != enabled:
+            self.sound_enabled = enabled
+            self._changed()
+
+    def set_timer_settings(self, auto_start: object, seconds: object) -> None:
+        if not isinstance(auto_start, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        secs = _seconds(seconds, TIMER_MIN_SECONDS, TIMER_MAX_SECONDS)
+        if (auto_start, secs) != (self.timer_auto_start, self.timer_seconds):
+            self.timer_auto_start = auto_start
+            self.timer_seconds = secs
+            self._changed()
+
+    def start_timer(self, seconds: object) -> None:
+        if self.status != Status.MATCHED:
+            raise DomainError(ErrorCode.INVALID_STATE, TIMER_NOT_NOW_MESSAGE)
+        secs = _seconds(seconds, TIMER_MIN_SECONDS, TIMER_MAX_SECONDS)
+        self.timer = RunningTimer(self._now_ms() + secs * 1000, secs)
+        self._changed()
+
+    def extend_timer(self, seconds: object) -> None:
+        """Add time. A timer that already ran out restarts with just the added time."""
+        if self.status != Status.MATCHED or self.timer is None:
+            raise DomainError(ErrorCode.INVALID_STATE, TIMER_NOT_NOW_MESSAGE)
+        secs = _seconds(seconds, TIMER_MIN_SECONDS, TIMER_EXTEND_MAX_SECONDS)
+        now = self._now_ms()
+        if self.timer.ends_at_ms <= now:
+            self.timer = RunningTimer(now + secs * 1000, secs)
+        else:
+            self.timer = RunningTimer(
+                self.timer.ends_at_ms + secs * 1000, self.timer.duration_sec + secs
+            )
+        self._changed()
+
+    def stop_timer(self) -> None:
+        if self.timer is not None:
+            self.timer = None
+            self._changed()
+
     def set_lock(self, locked: bool) -> None:
         if self.is_locked != locked:
             self.is_locked = locked
@@ -322,7 +462,7 @@ class Room:
                 return student_id
         raise DomainError(ErrorCode.INVALID_INPUT, "その参加者は見つかりませんでした。")
 
-    def start(self, raw_title: object) -> None:
+    def start(self, raw_title: object, plan_item_id: object = None) -> None:
         """startSession: WAITING → ANSWERING. Other states are a no-op."""
         if self.status != Status.WAITING:
             return
@@ -330,9 +470,12 @@ class Room:
         self.answers.clear()
         self.groups.clear()
         self.history.clear()
+        self.records.clear()
+        self.timer = None
         self.round = 1
         self.status = Status.ANSWERING
         self.title = title
+        self._mark_plan_item(plan_item_id)
         self._changed()
 
     def match(self) -> None:
@@ -348,16 +491,26 @@ class Room:
         lists: dict[Choice, list[matching.Student]] = {"ok": [], "unsure": [], "help": []}
         for answer in self.answers.values():
             lists[answer.choice].append(matching.Student(answer.student_id, answer.name))
-        groups = matching.build_groups(
+        shuffled = (
             matching.shuffle(lists["ok"], self._rng),
             matching.shuffle(lists["unsure"], self._rng),
             matching.shuffle(lists["help"], self._rng),
         )
+        groups = (
+            matching.build_groups(*shuffled)
+            if self.group_size is None
+            else matching.build_sized_groups(*shuffled, self.group_size)
+        )
         self.groups = [MatchedGroup(g) for g in groups]
         self.status = Status.MATCHED
+        if self.timer_auto_start:
+            # New groups → a fresh teaching time (a manually started timer survives a rematch).
+            self.timer = RunningTimer(
+                self._now_ms() + self.timer_seconds * 1000, self.timer_seconds
+            )
         self._changed()
 
-    def next_round(self, raw_title: object) -> None:
+    def next_round(self, raw_title: object, plan_item_id: object = None) -> None:
         """nextRound: ANSWERING/MATCHED → ANSWERING (round + 1)."""
         if self.status not in (Status.ANSWERING, Status.MATCHED):
             raise DomainError(ErrorCode.INVALID_STATE, "授業が始まっていません。")
@@ -368,6 +521,8 @@ class Room:
         self.title = title
         self.answers.clear()
         self.groups.clear()
+        self.timer = None
+        self._mark_plan_item(plan_item_id)
         self._changed()
 
     def end(self) -> None:
@@ -379,6 +534,7 @@ class Room:
         self.status = Status.ENDED
         self.answers.clear()
         self.groups.clear()
+        self.timer = None
         self._changed()
 
     def reset(self) -> None:
@@ -393,6 +549,11 @@ class Room:
         self.answers.clear()
         self.groups.clear()
         self.history.clear()
+        self.records.clear()
+        self.timer = None
+        # The plan is the teacher's preparation: kept, but every question is "unasked" again.
+        for entry in self.plan:
+            entry.used_in_round = None
         self.round = 1
         self.status = Status.WAITING
         self.title = default_title(1)
@@ -402,6 +563,15 @@ class Room:
         """archiveRound_: only rounds with at least one answer are recorded."""
         if not self.answers:
             return
+        # Memory guard: a real class asks a few dozen questions at most.
+        while len(self.history) >= MAX_ARCHIVED_ROUNDS:
+            dropped = self.history.pop(0)["round"]
+            for student_id in list(self.records):
+                kept = [r for r in self.records[student_id] if r.round != dropped]
+                if kept:
+                    self.records[student_id] = kept
+                else:
+                    del self.records[student_id]
         counts: dict[Choice, int] = {"ok": 0, "unsure": 0, "help": 0}
         for answer in self.answers.values():
             counts[answer.choice] += 1
@@ -411,6 +581,32 @@ class Room:
         relevant = [
             mg for mg in self.groups if any(m.student_id in answered_ids for m in mg.group.members)
         ]
+        for answer in self.answers.values():
+            found = self.group_of(answer.student_id)
+            group_no: int | None = None
+            group_type: GroupType | None = None
+            role: Role | None = None
+            partners: list[str] = []
+            if found is not None:
+                group_no, mg = found
+                group_type = mg.group.type
+                for member in mg.group.members:
+                    if member.student_id == answer.student_id:
+                        role = member.role
+                    else:
+                        partners.append(member.name)
+            self.records.setdefault(answer.student_id, []).append(
+                RecordEntry(
+                    round=self.round,
+                    title=self.title,
+                    name=answer.name,
+                    choice=answer.choice,
+                    group_no=group_no,
+                    group_type=group_type,
+                    role=role,
+                    partners=partners,
+                )
+            )
         self.history.append(
             RoundSummary(
                 round=self.round,

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { csvCell, summaryCsv } from './summaryCsv';
+
+describe('summary CSV', () => {
+  it('quotes cells and neutralizes spreadsheet formulas', () => {
+    expect(csvCell('はな')).toBe('"はな"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
+    expect(csvCell('-1+1')).toBe('"\'-1+1"');
+    expect(csvCell('@cmd')).toBe('"\'@cmd"');
+    expect(csvCell(-3)).toBe('"-3"');
+  });
+
+  it('writes rounds and a row per student, Excel-ready', () => {
+    const csv = summaryCsv(
+      {
+        totalJoined: 2,
+        roundCount: 2,
+        rounds: [
+          {
+            round: 1,
+            title: '一次関数',
+            answered: 2,
+            ok: 1,
+            unsure: 0,
+            help: 1,
+            groupCount: 1,
+            doneCount: 1,
+          },
+          {
+            round: 2,
+            title: '二次関数',
+            answered: 1,
+            ok: 0,
+            unsure: 1,
+            help: 0,
+            groupCount: 0,
+            doneCount: 0,
+          },
+        ],
+        students: [
+          { name: 'はな', choices: ['ok', 'unsure'] },
+          { name: 'そら', choices: ['help', null] },
+        ],
+      },
+      { roomCode: '048213', date: '2026-11-29' },
+    );
+    expect(csv.startsWith('﻿')).toBe(true);
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines).toContain('"部屋番号","048213"');
+    expect(lines).toContain('"一次関数","2","1","0","1","50%","1 / 1"');
+    expect(lines).toContain('"二次関数","1","0","1","0","0%","-"');
+    expect(lines).toContain('"名前","一次関数","二次関数"');
+    expect(lines).toContain('"はな","わかった","だいたいOK"');
+    expect(lines).toContain('"そら","教えて","-"');
+  });
+});

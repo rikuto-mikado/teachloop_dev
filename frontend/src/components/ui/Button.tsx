@@ -1,5 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { sound } from '@/lib/sound';
 import { Spinner } from './Spinner';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'ok' | 'dark';
@@ -30,6 +31,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   icon?: ReactNode;
   block?: boolean;
+  /** No tap sound (secondary / ghost buttons are silent by default). */
+  silent?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -43,16 +46,24 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     children,
     disabled,
     type = 'button',
+    silent,
+    onPointerDown,
     ...rest
   },
   ref,
 ) {
+  // A soft tick on the main actions makes every press feel answered.
+  const audible = !silent && (variant === 'primary' || variant === 'ok' || variant === 'dark');
   return (
     <button
       ref={ref}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      onPointerDown={(e) => {
+        if (audible && !disabled && !loading) sound.play('tap');
+        onPointerDown?.(e);
+      }}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center font-bold whitespace-nowrap select-none',
         'transition-[background-color,color,box-shadow,transform,opacity] duration-(--duration-fast) ease-(--ease-out-soft)',

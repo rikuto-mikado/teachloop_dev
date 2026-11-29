@@ -8,6 +8,13 @@ export const NAME_MAX_LEN = 20;
 export const TITLE_MAX_LEN = 40;
 export const CHAT_MAX_LEN = 200;
 export const ROOM_CODE_LENGTH = 6;
+/** Teacher-chosen group size; null = automatic (the prototype's pairs / trios). */
+export const GROUP_SIZE_MIN = 3;
+export const GROUP_SIZE_MAX = 6;
+export const PLAN_MAX_ITEMS = 30;
+export const TIMER_MIN_SECONDS = 30;
+export const TIMER_MAX_SECONDS = 60 * 60;
+export const TIMER_DEFAULT_SECONDS = 3 * 60;
 
 export type Status = 'WAITING' | 'ANSWERING' | 'MATCHED' | 'ENDED';
 export type Choice = 'ok' | 'unsure' | 'help';
@@ -71,6 +78,37 @@ export interface MatchInfo {
   chat: ChatMessageView[] | null;
 }
 
+export interface TimerView {
+  /** Epoch ms on the server clock; the time is up once it has passed. */
+  endsAt: number;
+  /** Total length including extensions (for progress displays). */
+  durationSec: number;
+}
+
+export interface TimerSettings {
+  /** Start a timer automatically whenever groups are formed. */
+  autoStart: boolean;
+  seconds: number;
+}
+
+export interface PlanItem {
+  id: string;
+  title: string;
+  /** The round it was asked in; null = not asked yet. */
+  usedInRound: number | null;
+}
+
+/** One archived round, from one student's point of view (their own data only). */
+export interface RecordRow {
+  round: number;
+  title: string;
+  choice: Choice;
+  groupNo: number | null;
+  groupType: GroupType | null;
+  role: Role | null;
+  partners: string[];
+}
+
 export interface StudentView {
   roomCode: string;
   round: number;
@@ -78,12 +116,18 @@ export interface StudentView {
   title: string;
   isLocked: boolean;
   chatEnabled: boolean;
+  /** The teacher allows sound effects on students' devices. */
+  soundEnabled: boolean;
   isRegistered: boolean;
   myName: string;
   totalJoined: number;
   totalAnswered: number;
   myAnswer: Choice | null;
   matchInfo: MatchInfo | null;
+  /** Only while MATCHED. */
+  timer: TimerView | null;
+  /** Only while ENDED: this student's own answers. */
+  record: RecordRow[] | null;
 }
 
 export interface ParticipantView {
@@ -116,10 +160,17 @@ export interface RoundSummary {
   doneCount: number;
 }
 
+export interface StudentSummary {
+  name: string;
+  /** Aligned with SessionSummary.rounds. */
+  choices: (Choice | null)[];
+}
+
 export interface SessionSummary {
   totalJoined: number;
   roundCount: number;
   rounds: RoundSummary[];
+  students: StudentSummary[];
 }
 
 export interface WatchedChat {
@@ -146,6 +197,12 @@ export interface TeacherView {
   groups: GroupView[];
   doneGroups: number;
   summary: SessionSummary | null;
+  plan: PlanItem[];
+  /** null = automatic (pairs / trios, the prototype's algorithm). */
+  groupSize: number | null;
+  soundEnabled: boolean;
+  timerSettings: TimerSettings;
+  timer: TimerView | null;
   /** The one group chat this host connection watches (host.watch_chat), if any. */
   watchedChat: WatchedChat | null;
 }
@@ -177,9 +234,9 @@ export type HelloMessage =
   | { type: 'hello'; role: 'student'; studentId: string; name: string };
 
 export type HostAction =
-  | { type: 'host.start'; title?: string }
+  | { type: 'host.start'; title?: string; planItemId?: string }
   | { type: 'host.match' }
-  | { type: 'host.next_round'; title?: string }
+  | { type: 'host.next_round'; title?: string; planItemId?: string }
   | { type: 'host.end' }
   | { type: 'host.reset' }
   | { type: 'host.set_lock'; locked: boolean }
@@ -188,7 +245,14 @@ export type HostAction =
   | { type: 'host.set_chat'; enabled: boolean }
   | { type: 'host.watch_chat'; groupNo: number | null }
   | { type: 'host.chat_send'; groupNo: number; text: string }
-  | { type: 'host.chat_delete'; groupNo: number; messageId: number };
+  | { type: 'host.chat_delete'; groupNo: number; messageId: number }
+  | { type: 'host.set_plan'; items: { id: string; title: string }[] }
+  | { type: 'host.set_group_size'; size: number | null }
+  | { type: 'host.set_sound'; enabled: boolean }
+  | { type: 'host.set_timer'; autoStart: boolean; seconds: number }
+  | { type: 'host.timer_start'; seconds: number }
+  | { type: 'host.timer_extend'; seconds: number }
+  | { type: 'host.timer_stop' };
 
 export type StudentAction =
   | { type: 'student.answer'; choice: Choice }

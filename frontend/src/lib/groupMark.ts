@@ -1,0 +1,63 @@
+/**
+ * Group marks: every group also gets a color + letter (A = red, B = blue, …) so students
+ * can find each other in a busy classroom by holding up their screens. Purely visual and
+ * derived from the group number, so teacher and students always agree.
+ */
+
+export type MarkColor =
+  'red' | 'blue' | 'green' | 'yellow' | 'purple' | 'orange' | 'pink' | 'brown';
+
+const COLORS: readonly { key: MarkColor; name: string }[] = [
+  { key: 'red', name: 'あか' },
+  { key: 'blue', name: 'あお' },
+  { key: 'green', name: 'みどり' },
+  { key: 'yellow', name: 'きいろ' },
+  { key: 'purple', name: 'むらさき' },
+  { key: 'orange', name: 'オレンジ' },
+  { key: 'pink', name: 'ピンク' },
+  { key: 'brown', name: 'ちゃいろ' },
+];
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+export interface GroupMark {
+  letter: string;
+  color: MarkColor;
+  /** Japanese color name, so the mark never relies on color alone. */
+  colorName: string;
+  /** e.g. 「あかのA」 */
+  label: string;
+}
+
+export function groupMark(groupNo: number): GroupMark {
+  const index = Math.max(0, Math.floor(groupNo) - 1);
+  const cycle = Math.floor(index / LETTERS.length);
+  const letter = `${LETTERS[index % LETTERS.length] ?? 'A'}${cycle > 0 ? String(cycle + 1) : ''}`;
+  const color = COLORS[index % COLORS.length] ?? COLORS[0];
+  if (!color) throw new Error('no mark colors');
+  return { letter, color: color.key, colorName: color.name, label: `${color.name}の${letter}` };
+}
+
+/** Hex values of the --color-mark-* tokens, for canvas drawing (keep in sync with index.css). */
+export const MARK_HEX: Record<MarkColor, { bg: string; fg: string }> = {
+  red: { bg: '#d92d20', fg: '#ffffff' },
+  blue: { bg: '#2f5bd8', fg: '#ffffff' },
+  green: { bg: '#1f7a45', fg: '#ffffff' },
+  yellow: { bg: '#f2c200', fg: '#2b2200' },
+  purple: { bg: '#7c3aed', fg: '#ffffff' },
+  orange: { bg: '#c2410c', fg: '#ffffff' },
+  pink: { bg: '#c42a63', fg: '#ffffff' },
+  brown: { bg: '#7a4b22', fg: '#ffffff' },
+};
+
+/** Static class names (Tailwind needs them spelled out). */
+export const MARK_CLASSES: Record<MarkColor, { bg: string; text: string; ring: string }> = {
+  red: { bg: 'bg-mark-red', text: 'text-white', ring: 'ring-mark-red' },
+  blue: { bg: 'bg-mark-blue', text: 'text-white', ring: 'ring-mark-blue' },
+  green: { bg: 'bg-mark-green', text: 'text-white', ring: 'ring-mark-green' },
+  yellow: { bg: 'bg-mark-yellow', text: 'text-mark-ink-dark', ring: 'ring-mark-yellow' },
+  purple: { bg: 'bg-mark-purple', text: 'text-white', ring: 'ring-mark-purple' },
+  orange: { bg: 'bg-mark-orange', text: 'text-white', ring: 'ring-mark-orange' },
+  pink: { bg: 'bg-mark-pink', text: 'text-white', ring: 'ring-mark-pink' },
+  brown: { bg: 'bg-mark-brown', text: 'text-white', ring: 'ring-mark-brown' },
+};

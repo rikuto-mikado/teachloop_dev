@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .protocol import GroupType, Role
+from .protocol import GROUP_SIZE_MAX, GROUP_SIZE_MIN, GroupType, Role
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,3 +136,59 @@ def build_groups(
             i += 2
 
     return teach_groups + share_groups + extra_groups
+
+
+# ---------------------------------------------------------------------------
+# Teacher-chosen group size (new; the default above stays the prototype's algorithm)
+# ---------------------------------------------------------------------------
+
+
+def build_sized_groups(
+    ok_list: Sequence[Student],
+    unsure_list: Sequence[Student],
+    help_list: Sequence[Student],
+    size: int,
+) -> list[Group]:
+    """Groups of about ``size`` people (sizes differ by at most one).
+
+    Every group gets at least one "anchor" (ok, else unsure) so nobody who asked for
+    help ends up in a group without someone to learn from:
+
+    1. Group count = round(total / size), but never more than there are anchors.
+    2. Anchors are dealt round-robin (ok first, so they spread evenly), then help is
+       dealt to the currently smallest group (earliest on ties).
+    3. Roles follow the prototype's spirit: with learners present, ok → teach,
+       help → learn, unsure → share (or teach when the group has no ok);
+       a group without learners checks together (everyone share).
+    4. Teaching groups come first, then the checking groups (as in ``build_groups``).
+
+    Falls back to ``build_groups`` when there is nothing to balance (≤ 2 answerers,
+    or nobody who could teach: the class-wide group with the teacher).
+    """
+    if not GROUP_SIZE_MIN <= size <= GROUP_SIZE_MAX:
+        raise ValueError(f"group size out of range: {size}")
+    anchors = [*ok_list, *unsure_list]
+    total = len(anchors) + len(help_list)
+    if total <= 2 or not anchors:
+        return build_groups(ok_list, unsure_list, help_list)
+
+    count = max(1, min(round(total / size), len(anchors)))
+    buckets: list[list[tuple[Student, str]]] = [[] for _ in range(count)]
+    for index, student in enumerate(anchors):
+        kind = "ok" if index < len(ok_list) else "unsure"
+        buckets[index % count].append((student, kind))
+    for student in help_list:
+        smallest = min(range(count), key=lambda i: (len(buckets[i]), i))
+        buckets[smallest].append((student, "help"))
+
+    teach_groups: list[Group] = []
+    share_groups: list[Group] = []
+    for bucket in buckets:
+        kinds = {kind for _, kind in bucket}
+        if "help" in kinds:
+            unsure_role: Role = "share" if "ok" in kinds else "teach"
+            roles: dict[str, Role] = {"ok": "teach", "unsure": unsure_role, "help": "learn"}
+            teach_groups.append(Group("teach_pair", [_as(s, roles[k]) for s, k in bucket]))
+        else:
+            share_groups.append(Group("share", [_as(s, "share") for s, _ in bucket]))
+    return teach_groups + share_groups

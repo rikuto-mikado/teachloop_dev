@@ -1,10 +1,14 @@
 import { m } from 'motion/react';
+import { GroupMarkBadge } from '@/components/group/GroupMarkBadge';
+import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import type { MatchInfo } from '@/types/protocol';
+import { groupMark } from '@/lib/groupMark';
+import type { MatchInfo, TimerView } from '@/types/protocol';
 import { studentCopy } from './copy';
 import { GroupChat } from './GroupChat';
 import { matchHeadline, matchTheme, partnerRoleLabel, type MatchTheme } from './logic';
+import { TeachTimer } from './TeachTimer';
 
 const BOX: Record<MatchTheme, string> = {
   teach: 'bg-ok-soft text-ok-ink ring-ok/40',
@@ -19,9 +23,16 @@ export function MatchResult({
   disabled,
   onDone,
   onChatSend,
+  timer,
+  clockOffset,
+  onFind,
 }: {
   title: string;
   info: MatchInfo;
+  timer: TimerView | null;
+  clockOffset: number;
+  /** Open the full-screen group mark (only offered when there is someone to find). */
+  onFind: (() => void) | null;
   sending: boolean;
   disabled: boolean;
   onDone: () => void;
@@ -34,6 +45,7 @@ export function MatchResult({
       <h1 className="text-center text-2xl font-extrabold tracking-tight text-balance">
         {c.heading(title)}
       </h1>
+      {timer ? <TeachTimer timer={timer} clockOffset={clockOffset} /> : null}
 
       <div
         className={cn(
@@ -46,13 +58,27 @@ export function MatchResult({
           {info.groupType === 'all_help' ? (
             <span className="text-2xl">{c.classWide}</span>
           ) : (
-            <>
-              {c.group}
-              <b className="tnum ml-1 align-[-0.12em] text-6xl leading-none">{info.groupNo}</b>
-            </>
+            <span className="inline-flex items-center gap-3">
+              <GroupMarkBadge groupNo={info.groupNo} size="lg" />
+              <span>
+                {c.group}
+                <b className="tnum ml-1 align-[-0.12em] text-6xl leading-none">{info.groupNo}</b>
+              </span>
+            </span>
           )}
         </div>
-        <p className="mt-3 text-xl font-extrabold">{matchHeadline(info)}</p>
+        <p className="mt-3 flex items-center justify-center gap-2 text-xl font-extrabold">
+          {info.groupType === 'all_help' ? (
+            <Glyph name="people" className="size-7" />
+          ) : info.myRole === 'teach' ? (
+            <MoodFace mood="ok" className="size-8" />
+          ) : info.myRole === 'learn' ? (
+            <MoodFace mood="help" className="size-8" />
+          ) : (
+            <Glyph name="pair" className="size-7" />
+          )}
+          {matchHeadline(info)}
+        </p>
 
         {info.groupType !== 'all_help' ? (
           <ul className="mt-4 flex flex-col gap-2">
@@ -78,6 +104,21 @@ export function MatchResult({
             )}
           </ul>
         ) : null}
+
+        {onFind ? (
+          <button
+            type="button"
+            onClick={onFind}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-surface/90 px-4 py-3 text-ink shadow-soft transition-transform active:scale-[0.98]"
+            aria-label={`${c.findOpen}（${groupMark(info.groupNo).label}）`}
+          >
+            <Glyph name="megaphone" className="size-6 text-brand" />
+            <span className="text-left">
+              <span className="block font-extrabold">{c.findOpen}</span>
+              <span className="block text-xs font-bold text-muted">{c.findOpenSub}</span>
+            </span>
+          </button>
+        ) : null}
       </div>
 
       {info.partners.length > 0 ? (
@@ -97,6 +138,7 @@ export function MatchResult({
             className="rounded-lg bg-ok-soft px-4 py-4 text-center font-extrabold text-ok-ink"
             role="status"
           >
+            <Glyph name="check" className="mr-1.5 size-5" />
             {c.doneMessage}
             <br />
             <small className="text-sm font-bold opacity-85">{c.doneSub}</small>
@@ -109,6 +151,7 @@ export function MatchResult({
             loading={sending}
             disabled={disabled}
             onClick={onDone}
+            icon={<Glyph name="highFive" className="size-7" />}
           >
             {c.done}
           </Button>

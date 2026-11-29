@@ -6,7 +6,8 @@ export function NotFoundPage() {
   const navigate = useNavigate();
   return (
     <MessageScreen
-      emoji="🧭"
+      icon="compass"
+      tone="neutral"
       title="ページが見つかりません"
       body="URLが正しいか確認してください。"
       actions={

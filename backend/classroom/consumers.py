@@ -169,6 +169,13 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
                 "host.watch_chat": self._host_watch_chat,
                 "host.chat_send": self._host_chat_send,
                 "host.chat_delete": self._host_chat_delete,
+                "host.set_plan": self._host_set_plan,
+                "host.set_group_size": self._host_set_group_size,
+                "host.set_sound": self._host_set_sound,
+                "host.set_timer": self._host_set_timer,
+                "host.timer_start": self._host_timer_start,
+                "host.timer_extend": self._host_timer_extend,
+                "host.timer_stop": self._host_timer_stop,
             }
         return {
             "student.answer": self._student_answer,
@@ -248,7 +255,7 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
 
     async def _host_start(self, room: Room, content: Payload) -> None:
         async with room.lock:
-            room.start(content.get("title"))
+            room.start(content.get("title"), content.get("planItemId"))
 
     async def _host_match(self, room: Room, content: Payload) -> None:
         async with room.lock:
@@ -256,7 +263,7 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
 
     async def _host_next_round(self, room: Room, content: Payload) -> None:
         async with room.lock:
-            room.next_round(content.get("title"))
+            room.next_round(content.get("title"), content.get("planItemId"))
 
     async def _host_end(self, room: Room, content: Payload) -> None:
         async with room.lock:
@@ -313,6 +320,41 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         async with room.lock:
             room.delete_chat_message(content.get("groupNo"), content.get("messageId"))
         return room.group_member_ids(content.get("groupNo"))
+
+    # The plan and the timer settings are host-only data: students' views do not change.
+    async def _host_set_plan(self, room: Room, content: Payload) -> Scope:
+        async with room.lock:
+            room.set_plan(content.get("items"))
+        return frozenset()
+
+    async def _host_set_group_size(self, room: Room, content: Payload) -> Scope:
+        async with room.lock:
+            room.set_group_size(content.get("size"))
+        return frozenset()  # applies at the next matching; students' views are unchanged
+
+    async def _host_set_sound(self, room: Room, content: Payload) -> None:
+        enabled = content.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        async with room.lock:
+            room.set_sound(enabled)
+
+    async def _host_set_timer(self, room: Room, content: Payload) -> Scope:
+        async with room.lock:
+            room.set_timer_settings(content.get("autoStart"), content.get("seconds"))
+        return frozenset()
+
+    async def _host_timer_start(self, room: Room, content: Payload) -> None:
+        async with room.lock:
+            room.start_timer(content.get("seconds"))
+
+    async def _host_timer_extend(self, room: Room, content: Payload) -> None:
+        async with room.lock:
+            room.extend_timer(content.get("seconds"))
+
+    async def _host_timer_stop(self, room: Room, content: Payload) -> None:
+        async with room.lock:
+            room.stop_timer()
 
     def _take_chat_token(self) -> None:
         if not self._chat_bucket.allow():

@@ -3,7 +3,7 @@ import type { Choice } from '@/types/protocol';
 /** Student-facing copy, ported verbatim from the prototype's student.html. */
 export const studentCopy = {
   login: {
-    emoji: '👋',
+    glyph: 'wave',
     title: '授業に参加しよう',
     sub: '自分の名前（または出席番号＋名前）を入力してね',
     placeholder: '例：12 佐藤はな',
@@ -32,7 +32,7 @@ export const studentCopy = {
     progressLabel: 'みんなの回答状況',
     progress: (answered: number, total: number) => `回答済み: ${answered} / ${total} 人`,
     myChoicePrefix: 'あなたの選択：',
-    rechoose: '✏️ 選択を変更する',
+    rechoose: '選択を変更する',
     note: '先生がマッチングすると、自動でペアが表示されるよ',
   },
   match: {
@@ -40,22 +40,51 @@ export const studentCopy = {
     group: 'グループ',
     classWide: 'クラス全体',
     headlineAllHelp: 'みんなで先生と一緒に確認しよう！',
-    headlineTeach: '😄 教えてあげよう！',
-    headlineLearn: '🙋 教えてもらおう！',
-    headlineShare: '🤝 解き方を確認し合おう！',
+    headlineTeach: '教えてあげよう！',
+    headlineLearn: '教えてもらおう！',
+    headlineShare: '解き方を確認し合おう！',
     nameSuffix: ' さん',
     noPartners: '先生に声をかけてね',
-    done: '🙌 教え合い完了！',
-    doneMessage: '✅ 完了を先生に伝えたよ！',
+    done: '教え合い完了！',
+    doneMessage: '完了を先生に伝えたよ！',
     doneSub: '次の問題まで待ってね',
+    findOpen: '相手をさがす',
+    findOpenSub: '目印を画面いっぱいに出して見せ合おう',
+  },
+  find: {
+    title: (label: string) => `目印は「${label}」`,
+    body: '同じ色・同じ文字の画面を見せ合って、相手を見つけよう！',
+    partnersLabel: 'いっしょの人',
+    close: '見つけた！',
+  },
+  timer: {
+    remaining: 'のこり',
+    timeUp: '時間です！',
+    timeUpSub: '先生の合図を待ってね',
+    aria: (clock: string) => `教え合いの残り時間 ${clock}`,
+  },
+  record: {
+    title: '今日のふりかえり',
+    empty: '今日はまだ回答した問題がありません。',
+    with: (names: string[]) => `${names.map((n) => `${n}さん`).join('・')}と`,
+    roleDone: { teach: '教えた', learn: '教わった', share: '確認し合った' },
+    classWide: 'みんなで先生と確認した',
+    alone: 'ペアなし',
+    save: '画像で保存',
+    saveSub: '写真アプリに保存して、あとで見返せます',
+    saving: '画像をつくっています…',
+    saved: 'ふりかえりを保存しました',
+    failed: '保存できませんでした。もう一度お試しください。',
+    imageTitle: '今日のふりかえり',
+    imageFooter: 'おつかれさまでした！よくがんばったね。',
   },
   noMatch: {
-    emoji: '⏳',
+    glyph: 'hourglass',
     title: 'ペア発表中',
     sub: ['今回の問題には回答がなかったので、ペアはありません。', '次の問題から参加しよう！'],
   },
   ended: {
-    emoji: '🎉',
+    glyph: 'party',
     title: '今日の授業はおしまい！',
     sub: ['おつかれさまでした！', 'よくがんばったね。'],
     note: '先生が新しい授業を始めると、自動で待機室にもどります。',
@@ -76,10 +105,14 @@ export const studentCopy = {
     home: 'トップへもどる',
   },
   renamed: '名前を変更しました',
+  sound: {
+    on: '効果音：オン（タップでオフ）',
+    off: '効果音：オフ（タップでオン）',
+    offByTeacher: '先生が効果音をオフにしています',
+  },
 } as const;
 
 export interface ChoiceCopy {
-  emoji: string;
   label: string;
   sub: string;
   /** Shown after answering: 「あなたの選択：…」 */
@@ -88,21 +121,18 @@ export interface ChoiceCopy {
 
 export const choiceCopy: Record<Choice, ChoiceCopy> = {
   ok: {
-    emoji: '😄',
     label: 'わかった！',
     sub: '教えられるよ',
-    selected: '😄 わかった！（教えられる）',
+    selected: 'わかった！（教えられる）',
   },
   unsure: {
-    emoji: '🤔',
     label: 'だいたいOK',
     sub: '解けたけど確認したい',
-    selected: '🤔 だいたいOK（確認したい）',
+    selected: 'だいたいOK（確認したい）',
   },
   help: {
-    emoji: '🙋',
     label: '教えてほしい！',
     sub: 'いっしょに考えたい',
-    selected: '🙋 教えてほしい！',
+    selected: '教えてほしい！',
   },
 };

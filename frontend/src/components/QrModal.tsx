@@ -1,4 +1,5 @@
 import { Copy, Maximize2, Minimize2 } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { formatRoomCode } from '@/features/host/logic';
@@ -55,7 +56,12 @@ export function QrModal({
     <Modal
       open={open}
       onClose={close}
-      title={c.title}
+      title={
+        <span className="flex items-center gap-2">
+          <Glyph name="phoneQr" className="size-6 text-brand" />
+          {c.title}
+        </span>
+      }
       size={projection ? 'full' : 'md'}
       panelRef={panelRef}
       className={cn(projection && 'max-h-none')}

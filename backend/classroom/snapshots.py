@@ -16,9 +16,13 @@ from .protocol import (
     MatchInfo,
     ParticipantView,
     Partner,
+    PlanItem,
+    RecordRow,
     Status,
     StudentView,
     TeacherView,
+    TimerSettings,
+    TimerView,
     WatchedChat,
 )
 from .summary import build_summary
@@ -40,6 +44,27 @@ def chat_view(mg: MatchedGroup, viewer_id: str | None) -> list[ChatMessageView]:
             deleted=m.deleted,
         )
         for m in mg.messages
+    ]
+
+
+def timer_view(room: Room) -> TimerView | None:
+    if room.status != Status.MATCHED or room.timer is None:
+        return None
+    return TimerView(endsAt=room.timer.ends_at_ms, durationSec=room.timer.duration_sec)
+
+
+def record_view(room: Room, student_id: str) -> list[RecordRow]:
+    return [
+        RecordRow(
+            round=r.round,
+            title=r.title,
+            choice=r.choice,
+            groupNo=r.group_no,
+            groupType=r.group_type,
+            role=r.role,
+            partners=list(r.partners),
+        )
+        for r in room.records.get(student_id, [])
     ]
 
 
@@ -74,12 +99,15 @@ def student_view(room: Room, student_id: str) -> StudentView:
         title=room.title,
         isLocked=room.is_locked,
         chatEnabled=room.chat_enabled,
+        soundEnabled=room.sound_enabled,
         isRegistered=participant is not None,
         myName=participant.name if participant is not None else "",
         totalJoined=room.total_joined,
         totalAnswered=room.total_answered,
         myAnswer=answer.choice if answer is not None else None,
         matchInfo=match_info,
+        timer=timer_view(room),
+        record=record_view(room, student_id) if room.status == Status.ENDED else None,
     )
 
 
@@ -137,5 +165,10 @@ def teacher_view(room: Room, watch_group: int | None = None) -> TeacherView:
         groups=groups,
         doneGroups=sum(1 for g in groups if g["done"]),
         summary=build_summary(room) if room.status == Status.ENDED else None,
+        plan=[PlanItem(id=e.id, title=e.title, usedInRound=e.used_in_round) for e in room.plan],
+        groupSize=room.group_size,
+        soundEnabled=room.sound_enabled,
+        timerSettings=TimerSettings(autoStart=room.timer_auto_start, seconds=room.timer_seconds),
+        timer=timer_view(room),
         watchedChat=watched,
     )

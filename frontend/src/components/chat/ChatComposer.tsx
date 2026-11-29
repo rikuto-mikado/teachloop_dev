@@ -1,4 +1,6 @@
 import { SendHorizontal } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
+import type { GlyphName } from '@/components/icons/glyphs';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { CHAT_MAX_LEN } from '@/types/protocol';
@@ -19,7 +21,7 @@ export function ChatComposer({
   onSend: (text: string) => Promise<boolean>;
   disabled?: boolean;
   placeholder?: string;
-  quickPhrases?: readonly string[];
+  quickPhrases?: readonly { glyph: GlyphName; text: string }[];
   autoFocus?: boolean;
 }) {
   const [text, setText] = useState('');
@@ -52,13 +54,14 @@ export function ChatComposer({
         <div className="-mx-3 mb-2 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-3 pb-0.5 sm:-mx-4 sm:px-4">
           {quickPhrases.map((phrase) => (
             <button
-              key={phrase}
+              key={phrase.text}
               type="button"
               disabled={disabled || sending}
-              onClick={() => void send(phrase, false)}
-              className="h-9 shrink-0 rounded-full bg-surface-2 px-3.5 text-sm font-bold whitespace-nowrap text-ink-2 ring-1 ring-line transition-[background-color,transform] ring-inset hover:bg-brand-soft hover:text-brand-ink active:scale-95 disabled:opacity-50"
+              onClick={() => void send(phrase.text, false)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 pr-3.5 pl-2.5 text-sm font-bold whitespace-nowrap text-ink-2 ring-1 ring-line transition-[background-color,transform] ring-inset hover:bg-brand-soft hover:text-brand-ink active:scale-95 disabled:opacity-50"
             >
-              {phrase}
+              <Glyph name={phrase.glyph} className="size-4 text-brand" />
+              {phrase.text}
             </button>
           ))}
         </div>

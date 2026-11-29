@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
@@ -33,6 +34,11 @@ class TokenBucket:
         """Whether ``allow`` would succeed, without spending anything."""
         self._refill()
         return self._tokens >= cost
+
+    def seconds_until(self, cost: float = 1.0) -> float:
+        """How long until ``allow`` would succeed (0 when it would now)."""
+        self._refill()
+        return max(0.0, (cost - self._tokens) / self._rate)
 
     def allow(self, cost: float = 1.0) -> bool:
         self._refill()
@@ -73,6 +79,11 @@ class KeyedRateLimiter:
         bucket = self._buckets.get(key)
         return bucket is None or bucket.has_tokens()
 
+    def retry_after(self, key: str) -> int:
+        """Whole seconds until ``key`` may act again (0 when it may now)."""
+        bucket = self._buckets.get(key)
+        return 0 if bucket is None else math.ceil(bucket.seconds_until())
+
     def reset(self) -> None:
         self._buckets.clear()
 
@@ -110,7 +121,10 @@ def client_ip_from_scope(scope: Mapping[str, object]) -> str:
     return client_ip_from_headers(headers, peer if isinstance(peer, str) else None)
 
 
-room_creation_limiter = KeyedRateLimiter(capacity=10, period_seconds=60 * 60)
+# Room creation: a burst of 30, then one more every minute (≤ 60 / hour). Generous on
+# purpose: a whole school often shares one public IP, and every demo creates a room.
+# The real guard against filling memory is MAX_ROOMS.
+room_creation_limiter = KeyedRateLimiter(capacity=30, period_seconds=30 * 60)
 # Lookups are generous: a whole school can share one public IP, and 40 students joining
 # at once must never be throttled.
 room_lookup_limiter = KeyedRateLimiter(capacity=120, period_seconds=60)

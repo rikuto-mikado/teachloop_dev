@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
 import { useContext } from 'react';
 import { ChatComposer } from '@/components/chat/ChatComposer';
 import { ChatThread } from '@/components/chat/ChatThread';
@@ -48,7 +49,12 @@ export function ChatMonitor({
     <Modal
       open={group !== null}
       onClose={onClose}
-      title={c.monitorTitle(label)}
+      title={
+        <span className="flex items-center gap-2">
+          <Glyph name="chat" className="size-6 text-brand" />
+          {c.monitorTitle(label)}
+        </span>
+      }
       description={c.monitorDescription}
       size="lg"
       className="h-[min(88dvh,820px)]"

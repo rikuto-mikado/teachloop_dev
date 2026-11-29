@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/Button';
+import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { cn } from '@/lib/cn';
 import type { Choice } from '@/types/protocol';
 import { choiceCopy, studentCopy } from './copy';
@@ -59,16 +60,24 @@ export function AnswerWait({
 
       <p
         className={cn(
-          'mt-6 rounded-lg px-4 py-3.5 text-center text-[15px] font-extrabold',
+          'mt-6 flex items-center justify-center gap-2 rounded-lg px-4 py-3.5 text-center text-[15px] font-extrabold',
           CHIP[myAnswer],
         )}
       >
-        {c.myChoicePrefix}
-        {choiceCopy[myAnswer].selected}
+        <MoodFace mood={myAnswer} className="size-7" />
+        <span>
+          {c.myChoicePrefix}
+          {choiceCopy[myAnswer].selected}
+        </span>
       </p>
 
       <div className="mt-auto pt-8">
-        <Button variant="secondary" block onClick={onRechoose}>
+        <Button
+          variant="secondary"
+          block
+          onClick={onRechoose}
+          icon={<Glyph name="pencil" className="size-5" />}
+        >
           {c.rechoose}
         </Button>
         <p className="mt-3 text-center text-xs text-muted">{c.note}</p>

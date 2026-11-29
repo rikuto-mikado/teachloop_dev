@@ -13,6 +13,8 @@ export interface BarSegment {
   width: number;
   /** Text inside the segment (empty when too narrow). */
   text: string;
+  /** Shorter text for narrow screens (percentage only). */
+  short: string;
 }
 
 /** Share of answered (rounded %), 0 when nobody answered. */
@@ -46,13 +48,19 @@ export function barSegments(
     const width = widthOf(count);
     const pct = pctOfAnswered(count, answered);
     const text = width >= 12 ? `${label} ${pct}%` : width >= 5 ? `${pct}%` : '';
-    return { key, count, width, text };
+    return { key, count, width, text, short: width >= 9 ? `${pct}%` : '' };
   });
 
   const noneWidth = widthOf(none);
   return [
     ...answeredSegs,
-    { key: 'none', count: none, width: noneWidth, text: noneWidth >= 12 ? s.segNone(none) : '' },
+    {
+      key: 'none',
+      count: none,
+      width: noneWidth,
+      text: noneWidth >= 12 ? s.segNone(none) : '',
+      short: noneWidth >= 16 ? `${none}人` : '',
+    },
   ];
 }
 

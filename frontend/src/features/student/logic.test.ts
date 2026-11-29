@@ -6,6 +6,7 @@ import {
   matchTheme,
   partnerRoleLabel,
   progressTotal,
+  recordLine,
   stepFor,
   studentScreen,
 } from './logic';
@@ -17,12 +18,15 @@ const base: StudentView = {
   title: '第1問',
   isLocked: false,
   chatEnabled: false,
+  soundEnabled: true,
   isRegistered: true,
   myName: 'はな',
   totalJoined: 3,
   totalAnswered: 0,
   myAnswer: null,
   matchInfo: null,
+  timer: null,
+  record: null,
 };
 
 const info = (over: Partial<MatchInfo>): MatchInfo => ({
@@ -59,10 +63,10 @@ describe('match copy', () => {
       'みんなで先生と一緒に確認しよう！',
     );
     expect(matchTheme(info({ groupType: 'all_help', myRole: 'learn' }))).toBe('learn');
-    expect(matchHeadline(info({ myRole: 'teach' }))).toBe('😄 教えてあげよう！');
-    expect(matchHeadline(info({ myRole: 'learn' }))).toBe('🙋 教えてもらおう！');
+    expect(matchHeadline(info({ myRole: 'teach' }))).toBe('教えてあげよう！');
+    expect(matchHeadline(info({ myRole: 'learn' }))).toBe('教えてもらおう！');
     expect(matchHeadline(info({ groupType: 'share', myRole: 'share' }))).toBe(
-      '🤝 解き方を確認し合おう！',
+      '解き方を確認し合おう！',
     );
     expect(matchTheme(info({ groupType: 'share', myRole: 'share' }))).toBe('share');
   });
@@ -85,5 +89,31 @@ describe('helpers', () => {
   it('cleans names like the prototype', () => {
     expect(cleanNameInput('  12\t佐藤はな \n')).toBe('12 佐藤はな');
     expect(cleanNameInput('あ'.repeat(30))).toHaveLength(20);
+  });
+});
+
+describe('recordLine', () => {
+  const row = {
+    round: 1,
+    title: '一次関数',
+    choice: 'ok' as const,
+    groupNo: 3,
+    groupType: 'teach_pair' as const,
+    role: 'teach' as const,
+    partners: ['あおい', 'はると'],
+  };
+  it('describes who the student worked with', () => {
+    expect(recordLine(row)).toBe('グループ3・あおいさん・はるとさんと教えた');
+    expect(recordLine({ ...row, role: 'learn', partners: ['れん'] })).toBe(
+      'グループ3・れんさんと教わった',
+    );
+  });
+  it('covers class-wide help and unmatched rounds', () => {
+    expect(recordLine({ ...row, groupType: 'all_help', role: 'learn' })).toBe(
+      'みんなで先生と確認した',
+    );
+    expect(recordLine({ ...row, groupNo: null, groupType: null, role: null, partners: [] })).toBe(
+      'ペアなし',
+    );
   });
 });

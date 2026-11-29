@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useSoundPreference } from '@/hooks/useSoundPreference';
+import { useLessonSounds } from '@/hooks/useLessonSounds';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { Glyph } from '@/components/icons/Glyph';
+import { Button } from '@/components/ui/Button';
 import { ChatMonitor } from './ChatMonitor';
 import { QrModal } from '@/components/QrModal';
 import { useFeedback, type ConfirmOptions } from '@/components/ui/feedback-context';
@@ -9,16 +13,21 @@ import { inviteUrl } from '@/lib/config';
 import { RequestError } from '@/lib/socket';
 import { storage } from '@/lib/storage';
 import type { HostAction, TeacherView } from '@/types/protocol';
+import { startDemoBots } from '../demo/demoBots';
+import { DEMO_PLAN } from '../demo/demoScript';
 import { ControlBar } from './ControlBar';
 import { hostCopy } from './copy';
 import { GroupsGrid } from './GroupsGrid';
 import { HostHeader } from './HostHeader';
 import { HostTerminal } from './HostPage';
 import { LiveStats } from './LiveStats';
+import { LessonSettings } from './LessonSettings';
 import { LobbyPanel } from './LobbyPanel';
 import { ParticipantsModal } from './ParticipantsModal';
+import { PlanEditor } from './PlanEditor';
 import { PrivacyContext } from './privacy-context';
 import { SessionSummary } from './SessionSummary';
+import { TimerControl } from './TimerControl';
 
 export type BusyKey = HostAction['type'] | `remove:${string}` | `chat_delete:${number}` | null;
 
@@ -29,7 +38,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
     () => ({ type: 'hello', role: 'host', hostToken }) as const,
     [hostToken],
   );
-  const { view, connection, terminal, request } = useRoomSocket<TeacherView>({
+  const { view, connection, terminal, request, clockOffset } = useRoomSocket<TeacherView>({
     roomCode,
     hello,
     onUnsolicitedError: (_code, message) => toast(message, 'error'),
@@ -41,7 +50,32 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [chatGroupNo, setChatGroupNo] = useState<number | null>(null);
   const [closing, setClosing] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [demo] = useState(() => storage.isDemo(roomCode));
   const url = inviteUrl(roomCode);
+
+  // Demo mode: simulated students run in this tab for as long as the console is open.
+  useEffect(() => {
+    if (!demo) return;
+    return startDemoBots(roomCode, storage.demoSeed(roomCode));
+  }, [demo, roomCode]);
+
+  // A fresh demo room shows off the lesson tools: a question plan, chat and the timer.
+  const live = view !== null && connection === 'open';
+  useEffect(() => {
+    if (!demo || !live || storage.demoState(roomCode) !== 'new') return;
+    storage.setDemo(roomCode, 'seeded');
+    const items = DEMO_PLAN.map((title, i) => ({ id: `demo${i + 1}`, title }));
+    void (async () => {
+      for (const action of [
+        { type: 'host.set_plan', items },
+        { type: 'host.set_chat', enabled: true },
+        { type: 'host.set_timer', autoStart: true, seconds: 120 },
+      ] as const) {
+        await request(action).catch(() => undefined);
+      }
+    })();
+  }, [demo, live, roomCode, request]);
 
   useEffect(() => {
     document.title = view
@@ -131,15 +165,53 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
     setClosing(true);
     const ok = await act(
       { type: 'host.close_room' },
-      { confirm: { ...hostCopy.confirm.close, tone: 'danger' } },
+      {
+        confirm: { ...(demo ? hostCopy.demo.endConfirm : hostCopy.confirm.close), tone: 'danger' },
+      },
     );
     if (!ok) setClosing(false);
   };
+
+  const groupSize = (size: number | null) =>
+    void act(
+      { type: 'host.set_group_size', size },
+      view?.status === 'MATCHED' ? { success: hostCopy.groupSize.applyOnRematch } : undefined,
+    );
+  const toggleSound = (enabled: boolean) =>
+    void act(
+      { type: 'host.set_sound', enabled },
+      { success: enabled ? hostCopy.sound.on : hostCopy.sound.off },
+    );
+  const deviceSound = useSoundPreference();
+
+  // Sound cues for the teacher's screen (transitions only).
+  const groupsKey =
+    view?.status === 'MATCHED'
+      ? `${view.round}:${view.groups.map((g) => g.members.map((m) => m.name).join(',')).join('|')}`
+      : '';
+  const moment = useMemo(
+    () =>
+      view
+        ? {
+            status: view.status,
+            round: view.round,
+            groupsKey,
+            doneCount: view.doneGroups,
+            lastOtherMessage: -1,
+          }
+        : null,
+    [view, groupsKey],
+  );
+  useLessonSounds(moment);
+
+  const timerSettings = (autoStart: boolean, seconds: number) =>
+    void act({ type: 'host.set_timer', autoStart, seconds });
 
   // Our own close → back to the landing page with a toast instead of a terminal screen.
   useEffect(() => {
     if (terminal?.kind === 'closed' && closing) {
       storage.forgetHostToken(roomCode);
+      storage.forgetDemo(roomCode);
       toast(hostCopy.terminal.closedToast, 'success');
       void navigate('/', { replace: true });
     }
@@ -167,6 +239,8 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
           privacy={privacy}
           busy={busy}
           onTogglePrivacy={togglePrivacy}
+          soundOn={deviceSound.on}
+          onToggleSound={deviceSound.toggle}
           onShowQr={() => setQrOpen(true)}
           onCopyInvite={() => void copyInvite()}
           onShowParticipants={() => setParticipantsOpen(true)}
@@ -179,21 +253,62 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
           onCloseRoom={() => void closeRoom()}
         />
 
-        <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-5 pt-5 lg:px-8">
+        <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-4 pt-4 sm:gap-5 sm:pt-5 lg:px-8">
+          {demo ? (
+            <div className="flex items-center gap-3 rounded-xl bg-brand-soft/80 py-2.5 pr-2.5 pl-3.5 ring-1 ring-brand/20 ring-inset sm:py-3 sm:pr-3 sm:pl-5 print:hidden">
+              <Glyph name="sparkle" className="size-5 text-brand sm:size-6" />
+              <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-2 sm:text-sm">
+                <b className="mr-2 font-extrabold text-brand-ink">{hostCopy.demo.banner}</b>
+                <span className="sm:hidden">{hostCopy.demo.bannerShort}</span>
+                <span className="hidden sm:inline">{hostCopy.demo.bannerBody}</span>
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="shrink-0"
+                onClick={() => void closeRoom()}
+              >
+                {hostCopy.demo.end}
+              </Button>
+            </div>
+          ) : null}
           {!view ? (
             <ConsoleSkeleton />
           ) : (
             <>
-              <ControlBar view={view} busy={busy} offline={offline} act={act} />
+              <div className="print:hidden">
+                <ControlBar
+                  view={view}
+                  busy={busy}
+                  offline={offline}
+                  act={act}
+                  onOpenPlan={() => {
+                    if (!demo) setPlanOpen(true);
+                  }}
+                  locked={demo}
+                />
+              </div>
               {view.status === 'WAITING' ? (
                 <LobbyPanel
                   view={view}
                   url={url}
                   onShowQr={() => setQrOpen(true)}
                   onShowParticipants={() => setParticipantsOpen(true)}
-                  onToggleChat={toggleChat}
-                  chatBusy={busy === 'host.set_chat'}
-                  offline={offline}
+                  settings={
+                    <LessonSettings
+                      view={view}
+                      busy={busy}
+                      offline={offline}
+                      onToggleChat={toggleChat}
+                      onTimerSettings={timerSettings}
+                      onGroupSize={groupSize}
+                      onToggleSound={toggleSound}
+                      onOpenPlan={() => {
+                        if (!demo) setPlanOpen(true);
+                      }}
+                      planLocked={demo}
+                    />
+                  }
                 />
               ) : null}
               {view.status === 'ANSWERING' || view.status === 'MATCHED' ? (
@@ -206,10 +321,26 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                   onToggleChat={toggleChat}
                   chatBusy={busy === 'host.set_chat'}
                   offline={offline}
+                  onGroupSize={groupSize}
+                  groupSizeBusy={busy === 'host.set_group_size'}
+                  timer={
+                    <TimerControl
+                      view={view}
+                      clockOffset={clockOffset}
+                      busy={busy}
+                      offline={offline}
+                      onStart={(seconds) => void act({ type: 'host.timer_start', seconds })}
+                      onExtend={() => void act({ type: 'host.timer_extend', seconds: 60 })}
+                      onStop={() =>
+                        void act({ type: 'host.timer_stop' }, { success: hostCopy.timer.stopped })
+                      }
+                      onSettings={timerSettings}
+                    />
+                  }
                 />
               ) : null}
               {view.status === 'ENDED' && view.summary ? (
-                <SessionSummary summary={view.summary} />
+                <SessionSummary summary={view.summary} roomCode={roomCode} />
               ) : null}
             </>
           )}
@@ -242,6 +373,12 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
             },
           );
         }}
+      />
+      <PlanEditor
+        open={planOpen}
+        plan={view?.plan ?? []}
+        onClose={() => setPlanOpen(false)}
+        onSave={(items) => act({ type: 'host.set_plan', items })}
       />
       <ParticipantsModal
         open={participantsOpen}
