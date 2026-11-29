@@ -1,0 +1,61 @@
+# Render Blueprint — two services (CLAUDE.md §11).
+# Rename the services if these names are taken, and update the URLs below to match.
+services:
+  # Backend: paid, always-on Web Service. Room state lives in this one process's memory,
+  # so it must never scale beyond a single instance or a single Daphne process.
+  - type: web
+    name: teachloop-backend
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    healthCheckPath: /api/health/
+    numInstances: 1
+    autoDeploy: false # deploys wipe live rooms — deploy manually, outside class hours
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.4
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      # RENDER_EXTERNAL_HOSTNAME is added automatically; list custom domains here.
+      - key: ALLOWED_HOSTS
+        value: teachloop-backend.onrender.com
+      - key: FRONTEND_ORIGIN
+        value: https://teachloop-frontend.onrender.com
+
+  # Frontend: free Static Site (SPA).
+  - type: web
+    name: teachloop-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(self), microphone=(), geolocation=()
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://teachloop-backend.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://teachloop-backend.onrender.com

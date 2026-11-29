@@ -1,0 +1,46 @@
+[project]
+name = "teachloop-backend"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "S", "N", "C4", "PT", "RET"]
+ignore = [
+  "RUF001", # Japanese copy legitimately contains full-width punctuation
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"classroom/tests/**" = ["S101", "S311", "S105", "S106"]
+"config/settings.py" = ["S105"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["classroom/tests"]
+filterwarnings = ["error::RuntimeWarning"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["mypy_django_plugin.main"]
+exclude = ["^\\.venv/"]
+
+[[tool.mypy.overrides]]
+module = ["channels.*", "daphne.*", "corsheaders.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["classroom.tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+
+[tool.django-stubs]
+django_settings_module = "config.settings"

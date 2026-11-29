@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --blue: #1a73e8; --blue-bg: #e8f0fe; --blue-line: #c6dafc;
+      --green: #1e8e3e; --green-bg: #e6f4ea; --green-line: #b7e4c7;
+      --orange: #e37400; --orange-bg: #fef7e0; --orange-line: #ffe0a3;
+      --gray: #5f6368; --gray-bg: #f1f3f4; --line: #e2e8f0;
+      --red: #c5221f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      background: #f4f7fb; color: #222; margin: 0; padding: 20px 16px 40px;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    .panel {
+      background: #fff; border-radius: 18px; padding: 20px 22px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 16px;
+    }
+    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 24px; word-break: break-word; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    .status-pill { padding: 6px 14px; border-radius: 999px; font-weight: bold; font-size: 14px; white-space: nowrap; }
+    .pill-WAITING { background: var(--gray-bg); color: var(--gray); }
+    .pill-ANSWERING { background: var(--blue-bg); color: #1967d2; }
+    .pill-MATCHED { background: var(--green-bg); color: #137333; }
+    .pill-ENDED { background: #fce8e6; color: var(--red); }
+
+    .url-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center;
+      background: #f8f9fa; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+    }
+    .url-bar input {
+      flex: 1; min-width: 180px; border: 1px solid #d0d7de; border-radius: 6px;
+      padding: 7px 10px; font-size: 13px; background: #fff;
+    }
+
+    button {
+      border: none; border-radius: 12px; padding: 12px 20px; font-size: 15px;
+      font-weight: bold; cursor: pointer; font-family: inherit; transition: opacity .2s, transform .1s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-small { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+    .btn-dark { background: #333; color: #fff; }
+    .btn-light { background: #eef1f5; color: #444; }
+    .btn-privacy.on { background: #333; color: #fff; }
+    .btn-cta { color: #fff; font-size: 20px; padding: 18px 30px; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+    .cta-start { background: var(--blue); }
+    .cta-match { background: var(--blue); }
+    .cta-next { background: var(--green); }
+    .cta-reset { background: #444; }
+    .btn-danger { background: #fff; color: var(--red); border: 1px solid #f4c7c3; }
+    .next-input {
+      padding: 15px 14px; font-size: 16px; border: 1px solid #ccc; border-radius: 12px;
+      min-width: 220px; flex: 1; max-width: 320px; font-family: inherit;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .actions-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+    .hint { color: var(--gray); font-size: 13px; margin-top: 10px; }
+
+    /* 集計 */
+    .summary-num { font-size: 20px; font-weight: bold; margin-bottom: 12px; }
+    .summary-num .big { font-size: 34px; color: var(--blue); }
+    .bar-track {
+      width: 100%; height: 48px; background: #e9ecef; border-radius: 12px;
+      overflow: hidden; display: flex; margin-bottom: 16px;
+    }
+    .bar-seg {
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: bold; transition: width .5s; white-space: nowrap; overflow: hidden; font-size: 15px;
+    }
+    .seg-ok { background: var(--green); }
+    .seg-unsure { background: var(--blue); }
+    .seg-help { background: var(--orange); }
+    .seg-none { background: #c4c9cf; }
+    .lists-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 860px) { .lists-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .lists-grid { grid-template-columns: 1fr; } }
+    .name-box { border-radius: 12px; padding: 12px; min-height: 90px; }
+    .box-ok { background: #f0faf3; border: 1px solid var(--green-line); }
+    .box-unsure { background: #f3f7ff; border: 1px solid var(--blue-line); }
+    .box-help { background: #fff9eb; border: 1px solid var(--orange-line); }
+    .box-none { background: #f8f9fa; border: 1px dashed #c4c9cf; }
+    .box-title { font-weight: bold; margin-bottom: 8px; font-size: 14px; }
+    .box-title .pct { color: var(--gray); font-weight: normal; }
+    .tag {
+      display: inline-block; background: #fff; border: 1px solid #ddd; border-radius: 999px;
+      padding: 4px 10px; margin: 3px; font-size: 13px; transition: filter .2s;
+    }
+    .empty { color: #999; font-size: 13px; }
+
+    /* プロジェクター用：名前をぼかす */
+    body.privacy .private .tag { filter: blur(7px); user-select: none; }
+
+    /* 待機室 */
+    .lobby-count { font-size: 40px; font-weight: bold; color: var(--blue); }
+
+    /* グループ */
+    .groups-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+    .done-progress { font-weight: bold; color: var(--green); }
+    .groups-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+    .group-card { border: 2px solid #e0e7ff; border-radius: 14px; padding: 12px 14px; background: #fafcff; transition: all .3s; }
+    .group-card.done { border-color: var(--green); background: var(--green-bg); }
+    .group-card h3 { margin: 0 0 8px; font-size: 16px; color: #1967d2; display: flex; justify-content: space-between; align-items: center; }
+    .group-card.done h3 { color: #137333; }
+    .done-badge { font-size: 12px; background: var(--green); color: #fff; padding: 2px 8px; border-radius: 999px; }
+    .member-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 15px; }
+    .member-row:last-child { border-bottom: none; }
+    .role-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: bold; white-space: nowrap; align-self: center; }
+    .rb-teach { background: var(--green-bg); color: #137333; }
+    .rb-learn { background: var(--orange-bg); color: #b06000; }
+    .rb-share { background: var(--blue-bg); color: #1967d2; }
+
+    /* まとめ */
+    .stats-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat { flex: 1; min-width: 140px; background: #f8f9fa; border-radius: 12px; padding: 14px; text-align: center; }
+    .stat b { display: block; font-size: 30px; color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; }
+    th { background: #f8f9fa; font-size: 13px; }
+    td:first-child, th:first-child { text-align: left; }
+    .table-wrap { overflow-x: auto; }
+
+    /* QRモーダル */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex;
+      align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal { background: #fff; border-radius: 20px; padding: 28px; text-align: center; max-width: 92vw; }
+    .modal h2 { font-size: 22px; }
+    #qrBox { display: flex; justify-content: center; margin: 12px 0 16px; }
+    #qrBox img, #qrBox canvas { width: min(70vmin, 420px) !important; height: auto !important; }
+    .modal .url-text { font-size: 12px; color: var(--gray); word-break: break-all; margin-bottom: 16px; max-width: 420px; }
+
+    .hidden { display: none !important; }
+    .conn { color: var(--red); font-size: 12px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ヘッダー -->
+    <div class="panel">
+      <div class="top-row">
+        <h1 id="headerTitle">読み込み中...</h1>
+        <div class="actions" style="gap:8px">
+          <button id="btnPrivacy" class="btn-small btn-light btn-privacy" onclick="togglePrivacy()">👁️ 生徒名を隠す（プロジェクター投影用）</button>
+          <span id="statusPill" class="status-pill pill-WAITING">待機中</span>
+        </div>
+      </div>
+      <div class="url-bar">
+        <span>生徒用URL：</span>
+        <input type="text" id="studentUrlInput" value="<?= appUrl ?>" readonly>
+        <button class="btn-small btn-dark" onclick="copyUrl()">コピー</button>
+        <button class="btn-small btn-dark" onclick="openQr()">📱 QRコード表示</button>
+      </div>
+      <div id="connNote" class="conn hidden">通信エラー：自動で再接続しています…</div>
+    </div>
+
+    <!-- 操作パネル -->
+    <div class="panel">
+      <div class="actions">
+        <input type="text" id="titleInput" class="next-input hidden" maxlength="40">
+        <button id="btnPrimary" class="btn-cta cta-start" onclick="handlePrimary()">読み込み中...</button>
+        <button id="btnRematch" class="btn-light hidden" onclick="handleRematch()">🔀 組み直す</button>
+      </div>
+      <div id="primaryHint" class="hint"></div>
+      <div class="actions-sub">
+        <button id="btnEnd" class="btn-small btn-danger" onclick="handleEnd()">🏁 授業を終了する</button>
+        <button id="btnReset" class="btn-small btn-light" onclick="handleReset()">🔄 待機室（最初）にリセット</button>
+      </div>
+    </div>
+
+    <!-- 待機室 -->
+    <div id="lobbyPanel" class="panel hidden">
+      <h2>🚪 待機室</h2>
+      <div><span class="lobby-count" id="lobbyCount">0</span> 人が入室中</div>
+      <div id="lobbyList" style="margin-top:10px"></div>
+      <div class="hint">生徒にURLかQRコードで入室してもらい、そろったら「授業スタート」を押してください。</div>
+    </div>
+
+    <!-- 理解度集計 -->
+    <div id="statsPanel" class="panel hidden">
+      <div class="summary-num">回答済み: <span class="big" id="answeredCount">0</span> / 入室 <span id="joinedCount">0</span> 人</div>
+      <div class="bar-track">
+        <div id="seg-ok" class="bar-seg seg-ok" style="width:0%"></div>
+        <div id="seg-unsure" class="bar-seg seg-unsure" style="width:0%"></div>
+        <div id="seg-help" class="bar-seg seg-help" style="width:0%"></div>
+        <div id="seg-none" class="bar-seg seg-none" style="width:0%"></div>
+      </div>
+      <div class="lists-grid">
+        <div class="name-box box-ok private"><div class="box-title" id="title-ok"></div><div id="list-ok"></div></div>
+        <div class="name-box box-unsure private"><div class="box-title" id="title-unsure"></div><div id="list-unsure"></div></div>
+        <div class="name-box box-help private"><div class="box-title" id="title-help"></div><div id="list-help"></div></div>
+        <div class="name-box box-none private"><div class="box-title" id="title-none"></div><div id="list-none"></div></div>
+      </div>
+    </div>
+
+    <!-- グループ一覧 -->
+    <div id="groupsPanel" class="panel hidden">
+      <div class="groups-head">
+        <h2 style="margin:0">🤝 ペア・グループ一覧</h2>
+        <span class="done-progress" id="doneProgress"></span>
+      </div>
+      <div id="groupsGrid" class="groups-grid"></div>
+    </div>
+
+    <!-- 授業まとめ -->
+    <div id="summaryPanel" class="panel hidden">
+      <h2>📊 今日の授業のまとめ</h2>
+      <div class="stats-row">
+        <div class="stat"><b id="sumJoined">0</b>参加人数</div>
+        <div class="stat"><b id="sumRounds">0</b>実施した問題数</div>
+        <div class="stat"><b id="sumOkRate">-</b>平均「わかった」率</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>問題</th><th>回答</th><th>😄 わかった</th><th>🤔 だいたい</th><th>🙋 教えて</th><th>教え合い完了</th></tr></thead>
+          <tbody id="sumTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- QRモーダル -->
+  <div id="qrModal" class="modal-bg hidden" onclick="if (event.target === this) closeQr()">
+    <div class="modal">
+      <h2>📱 カメラで読み取って入室しよう！</h2>
+      <div id="qrBox"></div>
+      <div class="url-text" id="qrUrlText"></div>
+      <button class="btn-dark" onclick="closeQr()">閉じる</button>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_LABEL = {
+      WAITING: '⏳ 待機中（入室受付）',
+      ANSWERING: '✍️ 回答受付中',
+      MATCHED: '🤝 教え合い中',
+      ENDED: '🏁 授業終了'
+    };
+    let isFetching = false;
+    let isBusy = false;
+    let pollTimer = null;
+    let current = null;
+    let lastInputKey = '';
+
+    window.onload = function () {
+      let privacy = false;
+      try { privacy = localStorage.getItem('teach_app_privacy') === '1'; } catch (e) {}
+      applyPrivacy(privacy);
+      document.getElementById('qrUrlText').textContent = studentUrl();
+      pollTeacher();
+    };
+
+    function studentUrl() { return document.getElementById('studentUrlInput').value; }
+
+    // ===== ポーリング =====
+    function pollTeacher() {
+      if (pollTimer) clearTimeout(pollTimer);
+      if (isFetching) { pollTimer = setTimeout(pollTeacher, 3000); return; }
+      isFetching = true;
+      google.script.run
+        .withSuccessHandler(function (data) {
+          isFetching = false;
+          showConn(false);
+          if (!isBusy) render(data);
+          pollTimer = setTimeout(pollTeacher, 3000);
+        })
+        .withFailureHandler(function () {
+          isFetching = false;
+          showConn(true);
+          pollTimer = setTimeout(pollTeacher, 5000);
+        })
+        .getTeacherState();
+    }
+
+    /** サーバー関数を呼ぶ共通処理（実行中は操作ボタンを無効化） */
+    function callServer(fnName, args, attempt) {
+      attempt = attempt || 0;
+      if (isBusy && attempt === 0) return;
+      isBusy = true;
+      setButtonsDisabled(true);
+      const runner = google.script.run
+        .withSuccessHandler(function (data) {
+          isBusy = false;
+          render(data);
+        })
+        .withFailureHandler(function (err) {
+          const msg = (err && err.message) || '';
+          // 混雑エラーは書き込み前に出るので、自動で送り直しても二重実行にならない
+          if (msg.indexOf('アクセスが集中') >= 0 && attempt < 4) {
+            setTimeout(function () { callServer(fnName, args, attempt + 1); }, 1500 + Math.random() * 1500);
+            return;
+          }
+          isBusy = false;
+          setButtonsDisabled(false);
+          if (current) render(current);
+          alert(msg || '処理に失敗しました。もう一度お試しください。');
+        });
+      runner[fnName].apply(runner, args || []);
+    }
+
+    function setButtonsDisabled(disabled) {
+      ['btnPrimary', 'btnRematch', 'btnEnd', 'btnReset'].forEach(id => {
+        document.getElementById(id).disabled = disabled;
+      });
+    }
+
+    // ===== 操作 =====
+    function handlePrimary() {
+      if (!current) return;
+      const title = document.getElementById('titleInput').value.trim();
+      switch (current.status) {
+        case 'WAITING':
+          if (current.totalJoined === 0 && !confirm('まだ誰も入室していません。授業をスタートしますか？')) return;
+          callServer('startSession', [title]);
+          break;
+        case 'ANSWERING':
+          if (current.unansweredNames.length > 0 &&
+              !confirm('まだ ' + current.unansweredNames.length + ' 人が未回答です。マッチングを開始しますか？\n（未回答の人はペアに入りません）')) return;
+          callServer('runMatching', []);
+          break;
+        case 'MATCHED':
+          callServer('nextRound', [title]);
+          break;
+        case 'ENDED':
+          callServer('resetSession', []);
+          break;
+      }
+    }
+
+    function handleRematch() {
+      if (!confirm('ペア・グループを組み直しますか？（教え合い完了の記録もリセットされます）')) return;
+      callServer('runMatching', []);
+    }
+
+    function handleEnd() {
+      if (!confirm('今日の授業を終了しますか？\n現在の問題の結果は履歴シートに保存されます。')) return;
+      callServer('endSession', []);
+    }
+
+    function handleReset() {
+      if (!confirm('待機室（最初の状態）にリセットしますか？\n参加者・回答・マッチングが消去されます（履歴シートは残ります）。')) return;
+      callServer('resetSession', []);
+    }
+
+    function copyUrl() {
+      const input = document.getElementById('studentUrlInput');
+      const done = () => alert('生徒用URLをコピーしました！');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(done, () => { input.select(); document.execCommand('copy'); done(); });
+      } else {
+        input.select(); document.execCommand('copy'); done();
+      }
+    }
+
+    // ===== QRコード =====
+    function openQr() {
+      const box = document.getElementById('qrBox');
+      box.innerHTML = '';
+      if (typeof QRCode === 'undefined') {
+        box.innerHTML = '<p>QRコードを読み込めませんでした。URLを共有してください。</p>';
+      } else {
+        new QRCode(box, { text: studentUrl(), width: 420, height: 420, correctLevel: QRCode.CorrectLevel.M });
+      }
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+    function closeQr() { document.getElementById('qrModal').classList.add('hidden'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQr(); });
+
+    // ===== プライバシーモード =====
+    function togglePrivacy() {
+      const on = !document.body.classList.contains('privacy');
+      applyPrivacy(on);
+      try { localStorage.setItem('teach_app_privacy', on ? '1' : '0'); } catch (e) {}
+    }
+    function applyPrivacy(on) {
+      document.body.classList.toggle('privacy', on);
+      const btn = document.getElementById('btnPrivacy');
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '🙈 生徒名を表示する' : '👁️ 生徒名を隠す（プロジェクター投影用）';
+    }
+
+    // ===== 描画 =====
+    function render(data) {
+      current = data;
+      setButtonsDisabled(false);
+
+      document.getElementById('headerTitle').textContent =
+        (data.status === 'WAITING' ? '授業前' : data.title) + '（先生用）';
+      const pill = document.getElementById('statusPill');
+      pill.textContent = STATUS_LABEL[data.status] || data.status;
+      pill.className = 'status-pill pill-' + data.status;
+
+      renderControls(data);
+
+      show('lobbyPanel', data.status === 'WAITING');
+      show('statsPanel', data.status === 'ANSWERING' || data.status === 'MATCHED');
+      show('groupsPanel', data.status === 'MATCHED' && data.groups.length > 0);
+      show('summaryPanel', data.status === 'ENDED');
+
+      if (data.status === 'WAITING') renderLobby(data);
+      if (data.status === 'ANSWERING' || data.status === 'MATCHED') renderStats(data);
+      if (data.status === 'MATCHED') renderGroups(data);
+      if (data.status === 'ENDED') renderSummary(data.summary);
+    }
+
+    function renderControls(data) {
+      const btn = document.getElementById('btnPrimary');
+      const input = document.getElementById('titleInput');
+      const hint = document.getElementById('primaryHint');
+      const rematch = document.getElementById('btnRematch');
+
+      // 状態が変わったときだけタイトル入力欄をリセット（入力中の文字を消さない）
+      const inputKey = data.status + ':' + data.round;
+      const resetInput = inputKey !== lastInputKey;
+      lastInputKey = inputKey;
+
+      input.classList.add('hidden');
+      rematch.classList.add('hidden');
+      document.getElementById('btnEnd').classList.toggle('hidden', data.status === 'ENDED');
+
+      switch (data.status) {
+        case 'WAITING':
+          input.classList.remove('hidden');
+          input.placeholder = '最初の問題名（空欄なら「第1問」）';
+          btn.textContent = '🚀 授業スタート（第1問を開始）';
+          btn.className = 'btn-cta cta-start';
+          hint.textContent = '現在 ' + data.totalJoined + ' 人が入室しています。';
+          break;
+        case 'ANSWERING':
+          btn.textContent = '🤝 マッチング開始！';
+          btn.className = 'btn-cta cta-match';
+          btn.disabled = data.totalAnswered === 0;
+          hint.textContent = data.totalAnswered === 0
+            ? '回答が届くとマッチングできるようになります。'
+            : '回答済み ' + data.totalAnswered + ' / ' + data.totalJoined + ' 人。そろったらマッチングしましょう。';
+          break;
+        case 'MATCHED':
+          input.classList.remove('hidden');
+          input.placeholder = '次の問題名（空欄なら「第' + (data.round + 1) + '問」）';
+          btn.textContent = '➡️ 次の問題へ進む';
+          btn.className = 'btn-cta cta-next';
+          rematch.classList.remove('hidden');
+          hint.textContent = '教え合いが終わったら次の問題へ進みましょう。結果は履歴シートに保存されます。';
+          break;
+        case 'ENDED':
+          btn.textContent = '🔄 待機室（最初）にリセット';
+          btn.className = 'btn-cta cta-reset';
+          hint.textContent = '次の授業を始めるときにリセットしてください（参加者リストが空になります）。';
+          break;
+      }
+      if (resetInput) input.value = '';
+    }
+
+    function tags(names) {
+      if (!names || names.length === 0) return '<span class="empty">なし</span>';
+      return names.map(n => '<span class="tag">' + escapeHtml(n) + '</span>').join('');
+    }
+
+    function renderLobby(data) {
+      document.getElementById('lobbyCount').textContent = data.totalJoined;
+      document.getElementById('lobbyList').innerHTML = data.participants.length
+        ? tags(data.participants)
+        : '<span class="empty">まだ誰も入室していません</span>';
+    }
+
+    function renderStats(data) {
+      const ok = data.okNames.length, unsure = data.unsureNames.length, help = data.helpNames.length;
+      const none = data.unansweredNames.length;
+      const answered = data.totalAnswered;
+      const barTotal = answered + none;
+
+      document.getElementById('answeredCount').textContent = answered;
+      document.getElementById('joinedCount').textContent = data.totalJoined;
+
+      const pctOf = n => (answered > 0 ? Math.round(n / answered * 100) : 0);
+      const segs = [
+        { key: 'ok', n: ok, label: '😄 わかった' },
+        { key: 'unsure', n: unsure, label: '🤔 だいたい' },
+        { key: 'help', n: help, label: '🙋 教えて' }
+      ];
+      segs.forEach(s => {
+        const w = barTotal > 0 ? s.n / barTotal * 100 : 0;
+        const el = document.getElementById('seg-' + s.key);
+        el.style.width = w + '%';
+        el.textContent = w >= 12 ? s.label + ' ' + pctOf(s.n) + '%' : (w >= 5 ? pctOf(s.n) + '%' : '');
+      });
+      const wNone = barTotal > 0 ? none / barTotal * 100 : 0;
+      const segNone = document.getElementById('seg-none');
+      segNone.style.width = wNone + '%';
+      segNone.textContent = wNone >= 12 ? '未回答 ' + none + '人' : '';
+
+      document.getElementById('title-ok').innerHTML = '😄 わかった（教えられる）：' + ok + '人 <span class="pct">' + pctOf(ok) + '%</span>';
+      document.getElementById('title-unsure').innerHTML = '🤔 だいたいOK・確認したい：' + unsure + '人 <span class="pct">' + pctOf(unsure) + '%</span>';
+      document.getElementById('title-help').innerHTML = '🙋 教えてほしい：' + help + '人 <span class="pct">' + pctOf(help) + '%</span>';
+      document.getElementById('title-none').textContent = '🤔 考え中・未回答：' + none + '人';
+      document.getElementById('list-ok').innerHTML = tags(data.okNames);
+      document.getElementById('list-unsure').innerHTML = tags(data.unsureNames);
+      document.getElementById('list-help').innerHTML = tags(data.helpNames);
+      document.getElementById('list-none').innerHTML = tags(data.unansweredNames);
+    }
+
+    function renderGroups(data) {
+      document.getElementById('doneProgress').textContent =
+        '✅ 教え合い完了：' + data.doneGroups + ' / ' + data.groups.length + ' グループ';
+      const ROLE = {
+        teach: ['rb-teach', '教える'],
+        learn: ['rb-learn', '教わる'],
+        share: ['rb-share', '確認し合う']
+      };
+      document.getElementById('groupsGrid').innerHTML = data.groups.map(g => {
+        const title = g.groupType === 'all_help' ? '全員で先生と確認' : 'グループ ' + escapeHtml(g.groupNo);
+        const rows = g.members.map(m => {
+          const r = ROLE[m.role] || ROLE.share;
+          return '<div class="member-row"><span>' + escapeHtml(m.name) + '</span><span class="role-badge ' + r[0] + '">' + r[1] + '</span></div>';
+        }).join('');
+        return '<div class="group-card' + (g.done ? ' done' : '') + '"><h3><span>' + title + '</span>' +
+          (g.done ? '<span class="done-badge">✅ 完了</span>' : '') + '</h3>' + rows + '</div>';
+      }).join('');
+    }
+
+    function renderSummary(summary) {
+      if (!summary) return;
+      document.getElementById('sumJoined').textContent = summary.totalJoined;
+      document.getElementById('sumRounds').textContent = summary.roundCount;
+      let okSum = 0, ansSum = 0;
+      summary.rounds.forEach(r => { okSum += r.ok; ansSum += r.answered; });
+      document.getElementById('sumOkRate').textContent = ansSum > 0 ? Math.round(okSum / ansSum * 100) + '%' : '-';
+
+      const pct = (n, t) => (t > 0 ? ' <small>(' + Math.round(n / t * 100) + '%)</small>' : '');
+      document.getElementById('sumTable').innerHTML = summary.rounds.length
+        ? summary.rounds.map(r =>
+            '<tr><td>' + escapeHtml(r.title) + '</td><td>' + r.answered + '人</td>' +
+            '<td>' + r.ok + pct(r.ok, r.answered) + '</td>' +
+            '<td>' + r.unsure + pct(r.unsure, r.answered) + '</td>' +
+            '<td>' + r.help + pct(r.help, r.answered) + '</td>' +
+            '<td>' + (r.groupCount > 0 ? r.doneCount + ' / ' + r.groupCount : '-') + '</td></tr>'
+          ).join('')
+        : '<tr><td colspan="6" class="empty">記録された回答はありません</td></tr>';
+    }
+
+    function show(id, visible) { document.getElementById(id).classList.toggle('hidden', !visible); }
+    function showConn(v) { show('connNote', v); }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Runtime
+Django==5.2.19
+channels==4.3.2
+daphne==4.2.3
+django-cors-headers==4.9.0

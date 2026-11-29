@@ -1,0 +1,347 @@
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+from channels.testing import WebsocketCommunicator
+
+from classroom import consumers
+from classroom.protocol import CLOSE_HELLO_TIMEOUT, CLOSE_RATE_LIMITED
+from classroom.store import Room, store
+from config.asgi import application
+
+pytestmark = pytest.mark.asyncio
+
+ORIGIN = (b"origin", b"http://localhost:5173")
+
+
+def connect(code: str) -> WebsocketCommunicator:
+    return WebsocketCommunicator(application, f"/ws/rooms/{code}/", headers=[ORIGIN])
+
+
+# Newest state view seen per communicator (state may arrive before the ack we wait for).
+_last_view: dict[int, dict[str, Any]] = {}
+
+
+async def recv(comm: WebsocketCommunicator, wait: float = 2) -> dict[str, Any]:
+    msg: dict[str, Any] = await comm.receive_json_from(timeout=wait)
+    if msg["type"] == "state":
+        _last_view[id(comm)] = msg["view"]
+    return msg
+
+
+async def recv_until(comm: WebsocketCommunicator, msg_type: str, wait: float = 2) -> dict[str, Any]:
+    while True:
+        msg = await recv(comm, wait)
+        if msg["type"] == msg_type:
+            return msg
+
+
+async def host(room: Room) -> WebsocketCommunicator:
+    comm = connect(room.code)
+    connected, _ = await comm.connect()
+    assert connected
+    await comm.send_json_to({"type": "hello", "role": "host", "hostToken": room.host_token})
+    assert (await recv_until(comm, "welcome"))["role"] == "host"
+    await recv_until(comm, "state")
+    return comm
+
+
+async def student(room: Room, sid: str, name: str = "はな") -> WebsocketCommunicator:
+    comm = connect(room.code)
+    connected, _ = await comm.connect()
+    assert connected
+    await comm.send_json_to({"type": "hello", "role": "student", "studentId": sid, "name": name})
+    await recv_until(comm, "welcome")
+    await recv_until(comm, "state")
+    return comm
+
+
+async def latest_state(comm: WebsocketCommunicator, settle: float = 0.15) -> dict[str, Any]:
+    """Drain messages until quiet; return the newest state view."""
+    while not await comm.receive_nothing(timeout=settle):
+        await recv(comm)
+    return _last_view[id(comm)]
+
+
+async def test_rejects_foreign_origin() -> None:
+    room = store.create()
+    comm = WebsocketCommunicator(
+        application, f"/ws/rooms/{room.code}/", headers=[(b"origin", b"https://evil.example")]
+    )
+    connected, _ = await comm.connect()
+    assert not connected
+
+
+async def test_hello_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(consumers, "HELLO_TIMEOUT_SECONDS", 0.05)
+    room = store.create()
+    comm = connect(room.code)
+    await comm.connect()
+    output = await comm.receive_output(timeout=1)
+    assert output == {"type": "websocket.close", "code": CLOSE_HELLO_TIMEOUT}
+
+
+async def test_websocket_hello_counts_towards_code_enumeration_limit() -> None:
+    room = store.create()
+    for _ in range(30):
+        comm = connect("999999")
+        await comm.connect()
+        await comm.send_json_to({"type": "hello", "role": "student", "studentId": "probe1234"})
+        assert (await comm.receive_json_from())["code"] == "ROOM_NOT_FOUND"
+        await comm.disconnect()
+    # Out of tokens: even a live room code is refused, so probing reveals nothing.
+    comm = connect(room.code)
+    await comm.connect()
+    await comm.send_json_to({"type": "hello", "role": "student", "studentId": "probe1234"})
+    assert (await comm.receive_json_from())["code"] == "RATE_LIMITED"
+    assert await comm.receive_output(timeout=1) == {
+        "type": "websocket.close",
+        "code": CLOSE_RATE_LIMITED,
+    }
+
+
+async def test_unknown_room_and_bad_token() -> None:
+    comm = connect("999999")
+    await comm.connect()
+    await comm.send_json_to({"type": "hello", "role": "host", "hostToken": "x" * 43})
+    assert (await comm.receive_json_from())["code"] == "ROOM_NOT_FOUND"
+
+    room = store.create()
+    comm = connect(room.code)
+    await comm.connect()
+    await comm.send_json_to({"type": "hello", "role": "host", "hostToken": "x" * 43})
+    assert (await comm.receive_json_from())["code"] == "UNAUTHORIZED"
+
+
+async def test_student_cannot_send_host_actions() -> None:
+    room = store.create()
+    s = await student(room, "student_a")
+    await s.send_json_to({"type": "host.start", "reqId": "r1"})
+    err = await recv_until(s, "error")
+    assert err["reqId"] == "r1"
+    assert room.status == "WAITING"
+    await s.disconnect()
+
+
+async def test_lesson_round_trip_and_no_answer_leakage() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "あきら")
+    b = await student(room, "student_b", "ぼたん")
+
+    view = await latest_state(h)
+    assert [p["name"] for p in view["participants"]] == ["あきら", "ぼたん"]
+    assert all(p["online"] for p in view["participants"])
+    assert "student_a" not in str(view)  # studentIds never reach the host
+
+    await h.send_json_to({"type": "host.start", "title": "  ", "reqId": "empty"})
+    err = await recv_until(h, "error")
+    assert (err["reqId"], err["code"]) == ("empty", "INVALID_INPUT")
+    assert err["message"] == "問題名を入力してください。"
+    await h.send_json_to({"type": "host.start", "title": "一次関数", "reqId": "s"})
+    assert (await recv_until(h, "ack"))["reqId"] == "s"
+
+    await a.send_json_to({"type": "student.answer", "choice": "ok", "reqId": "1"})
+    await recv_until(a, "ack")
+    await b.send_json_to({"type": "student.answer", "choice": "help", "reqId": "2"})
+    await recv_until(b, "ack")
+
+    b_view = await latest_state(b)
+    assert b_view["myAnswer"] == "help"
+    assert b_view["totalAnswered"] == 2
+    assert "okNames" not in b_view
+    assert "あきら" not in str(b_view)
+
+    h_view = await latest_state(h)
+    assert h_view["okNames"] == ["あきら"]
+    assert h_view["helpNames"] == ["ぼたん"]
+
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+    a_view = await latest_state(a)
+    assert a_view["matchInfo"]["myRole"] == "teach"
+    assert a_view["matchInfo"]["partners"] == [{"name": "ぼたん", "role": "learn"}]
+
+    await b.send_json_to({"type": "student.group_done", "reqId": "d"})
+    await recv_until(b, "ack")
+    h_view = await latest_state(h)
+    assert h_view["doneGroups"] == 1
+
+    await h.send_json_to({"type": "host.end", "reqId": "e"})
+    await recv_until(h, "ack")
+    h_view = await latest_state(h)
+    assert h_view["status"] == "ENDED"
+    assert h_view["summary"]["rounds"][0]["doneCount"] == 1
+
+    for comm in (h, a, b):
+        await comm.disconnect()
+
+
+async def test_presence_tracks_disconnects() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a")
+    await a.disconnect()
+    view = await latest_state(h)
+    assert view["participants"][0]["online"] is False
+    await h.disconnect()
+
+
+async def test_lock_and_capacity_over_websocket() -> None:
+    room = store.create()
+    h = await host(room)
+    await h.send_json_to({"type": "host.set_lock", "locked": True, "reqId": "l"})
+    await recv_until(h, "ack")
+
+    comm = connect(room.code)
+    await comm.connect()
+    await comm.send_json_to(
+        {"type": "hello", "role": "student", "studentId": "newcomer", "name": "x"}
+    )
+    assert (await comm.receive_json_from())["code"] == "ROOM_LOCKED"
+    await h.disconnect()
+
+
+async def test_close_room_notifies_everyone() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a")
+    await h.send_json_to({"type": "host.close_room", "reqId": "c"})
+    await recv_until(a, "room_closed")
+    await recv_until(h, "room_closed")
+    assert store.get(room.code) is None
+
+
+async def test_remove_participant_notifies_only_them() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    view = await latest_state(h)
+    target = next(p for p in view["participants"] if p["name"] == "A")
+    await h.send_json_to(
+        {"type": "host.remove_participant", "participantId": target["id"], "reqId": "r"}
+    )
+    await recv_until(a, "removed")
+    view = await latest_state(h)
+    assert [p["name"] for p in view["participants"]] == ["B"]
+    b_view = await latest_state(b)
+    assert b_view["isRegistered"] is True
+    await h.disconnect()
+    await b.disconnect()
+
+
+async def test_fifty_concurrent_answers_stay_consistent() -> None:
+    room = store.create()
+    h = await host(room)
+    students = [await student(room, f"student_{i:03d}", f"生徒{i}") for i in range(50)]
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    choices = ["ok", "unsure", "help"]
+    await asyncio.gather(
+        *(
+            s.send_json_to({"type": "student.answer", "choice": choices[i % 3], "reqId": f"a{i}"})
+            for i, s in enumerate(students)
+        )
+    )
+    await asyncio.gather(*(recv_until(s, "ack", wait=5) for s in students))
+    view = await latest_state(h, settle=0.3)
+    assert view["totalAnswered"] == 50
+    assert len(view["okNames"]) + len(view["unsureNames"]) + len(view["helpNames"]) == 50
+
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+    view = await latest_state(h, settle=0.3)
+    assert sum(len(g["members"]) for g in view["groups"]) == 50
+    for s in students:
+        sv = await latest_state(s, settle=0.05)
+        assert sv["matchInfo"] is not None
+    for comm in (h, *students):
+        await comm.disconnect()
+
+
+async def test_ping_pong_and_rate_limit() -> None:
+    room = store.create()
+    a = await student(room, "student_a")
+    await a.send_json_to({"type": "ping"})
+    assert (await recv_until(a, "pong"))["type"] == "pong"
+    for i in range(30):
+        await a.send_json_to({"type": "student.rename", "name": f"n{i}", "reqId": f"x{i}"})
+    codes = []
+    while not await a.receive_nothing(timeout=0.2):
+        msg = await a.receive_json_from()
+        if msg["type"] == "error":
+            codes.append(msg["code"])
+    assert "RATE_LIMITED" in codes
+    await a.disconnect()
+
+
+async def test_group_chat_over_websocket() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    c = await student(room, "student_c", "C")
+    d = await student(room, "student_d", "D")
+    await h.send_json_to({"type": "host.set_chat", "enabled": True, "reqId": "c"})
+    await recv_until(h, "ack")
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm, choice in ((a, "ok"), (b, "help"), (c, "ok"), (d, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "x"})
+        await recv_until(comm, "ack")
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+
+    a_view = await latest_state(a)
+    mate_name = a_view["matchInfo"]["partners"][0]["name"]
+    comms = {"A": a, "B": b, "C": c, "D": d}
+    mate = comms[mate_name]
+    outsiders = [comm for name, comm in comms.items() if name not in ("A", mate_name)]
+    for comm in (mate, *outsiders):
+        await latest_state(comm)
+
+    await a.send_json_to({"type": "student.chat_send", "text": "どこがわからない？", "reqId": "t"})
+    await recv_until(a, "ack")
+    mate_view = await latest_state(mate)
+    assert mate_view["matchInfo"]["chat"][0]["text"] == "どこがわからない？"
+    # Students in other groups get no push at all for this message.
+    for comm in outsiders:
+        assert await comm.receive_nothing(timeout=0.15)
+
+    # The host sees counts, and the messages only for the watched group.
+    h_view = await latest_state(h)
+    group_no = a_view["matchInfo"]["groupNo"]
+    assert h_view["groups"][group_no - 1]["messageCount"] == 1
+    assert h_view["watchedChat"] is None
+    await h.send_json_to({"type": "host.watch_chat", "groupNo": group_no, "reqId": "w"})
+    await recv_until(h, "ack")
+    h_view = await latest_state(h)
+    assert h_view["watchedChat"]["messages"][0]["text"] == "どこがわからない？"
+
+    # Burst protection.
+    codes = []
+    for i in range(8):
+        await a.send_json_to({"type": "student.chat_send", "text": f"spam{i}", "reqId": f"s{i}"})
+    while not await a.receive_nothing(timeout=0.2):
+        msg = await a.receive_json_from()
+        if msg["type"] == "error":
+            codes.append(msg["code"])
+    assert "RATE_LIMITED" in codes
+
+    for comm in (h, a, b, c, d):
+        await comm.disconnect()
+
+
+async def test_hub_forgets_connections_after_disconnect() -> None:
+    from classroom.hub import hub
+
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a")
+    assert hub.count(room.code) == 2
+    await a.disconnect()
+    await h.disconnect()
+    assert hub.count(room.code) == 0

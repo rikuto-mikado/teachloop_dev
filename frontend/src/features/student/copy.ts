@@ -1,0 +1,108 @@
+import type { Choice } from '@/types/protocol';
+
+/** Student-facing copy, ported verbatim from the prototype's student.html. */
+export const studentCopy = {
+  login: {
+    emoji: '👋',
+    title: '授業に参加しよう',
+    sub: '自分の名前（または出席番号＋名前）を入力してね',
+    placeholder: '例：12 佐藤はな',
+    submit: '入室する',
+    emptyName: '名前を入力してください。',
+    renameSubmit: 'この名前にする',
+    renameCancel: 'もどる',
+  },
+  topBar: {
+    nameSuffix: ' さん',
+    waitingBadge: '待機中',
+  },
+  lobby: {
+    title: '待機室に入りました',
+    sub: ['先生が授業をスタートするまで、', 'このまま少し待っててね。'],
+    counterBefore: '現在 ',
+    counterAfter: ' 人が入室中',
+    rename: '名前を変更する',
+  },
+  choose: {
+    sub: ['問題を解いてみて、', '今の自分にいちばん近いものをえらんでね'],
+    cancelRechoose: '変更しないでもどる',
+  },
+  wait: {
+    sub: ['回答をおくりました！', 'みんなの回答がそろうまで待ってね。'],
+    progressLabel: 'みんなの回答状況',
+    progress: (answered: number, total: number) => `回答済み: ${answered} / ${total} 人`,
+    myChoicePrefix: 'あなたの選択：',
+    rechoose: '✏️ 選択を変更する',
+    note: '先生がマッチングすると、自動でペアが表示されるよ',
+  },
+  match: {
+    heading: (title: string) => `${title} のペア`,
+    group: 'グループ',
+    classWide: 'クラス全体',
+    headlineAllHelp: 'みんなで先生と一緒に確認しよう！',
+    headlineTeach: '😄 教えてあげよう！',
+    headlineLearn: '🙋 教えてもらおう！',
+    headlineShare: '🤝 解き方を確認し合おう！',
+    nameSuffix: ' さん',
+    noPartners: '先生に声をかけてね',
+    done: '🙌 教え合い完了！',
+    doneMessage: '✅ 完了を先生に伝えたよ！',
+    doneSub: '次の問題まで待ってね',
+  },
+  noMatch: {
+    emoji: '⏳',
+    title: 'ペア発表中',
+    sub: ['今回の問題には回答がなかったので、ペアはありません。', '次の問題から参加しよう！'],
+  },
+  ended: {
+    emoji: '🎉',
+    title: '今日の授業はおしまい！',
+    sub: ['おつかれさまでした！', 'よくがんばったね。'],
+    note: '先生が新しい授業を始めると、自動で待機室にもどります。',
+    rename: '名前を変えて入り直す',
+  },
+  terminal: {
+    closedTitle: 'この部屋は終了しました',
+    closedBody: '先生が部屋を閉じました。参加してくれてありがとう！',
+    removedTitle: '部屋から退出しました',
+    removedBody:
+      '先生がこの部屋の参加者リストからあなたを外しました。もう一度参加するときは、下のボタンから入り直してね。',
+    notFoundTitle: '部屋が見つかりません',
+    notFoundBody:
+      '部屋番号がちがうか、部屋が終了した可能性があります（サーバーが再起動された可能性もあります）。先生に部屋番号を確認してね。',
+    rejectedTitle: '入室できませんでした',
+    rejoin: 'もう一度参加する',
+    otherRoom: '別の部屋に参加する',
+    home: 'トップへもどる',
+  },
+  renamed: '名前を変更しました',
+} as const;
+
+export interface ChoiceCopy {
+  emoji: string;
+  label: string;
+  sub: string;
+  /** Shown after answering: 「あなたの選択：…」 */
+  selected: string;
+}
+
+export const choiceCopy: Record<Choice, ChoiceCopy> = {
+  ok: {
+    emoji: '😄',
+    label: 'わかった！',
+    sub: '教えられるよ',
+    selected: '😄 わかった！（教えられる）',
+  },
+  unsure: {
+    emoji: '🤔',
+    label: 'だいたいOK',
+    sub: '解けたけど確認したい',
+    selected: '🤔 だいたいOK（確認したい）',
+  },
+  help: {
+    emoji: '🙋',
+    label: '教えてほしい！',
+    sub: 'いっしょに考えたい',
+    selected: '🙋 教えてほしい！',
+  },
+};

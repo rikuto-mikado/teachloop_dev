@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    :root {
+      --blue: #1a73e8; --blue-bg: #e8f0fe;
+      --green: #1e8e3e; --green-bg: #e6f4ea;
+      --orange: #e37400; --orange-bg: #fef7e0;
+      --gray: #5f6368; --line: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      background: #f4f7fb;
+      color: #222;
+      margin: 0;
+      padding: 12px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .wrap { width: 100%; max-width: 520px; }
+
+    /* ステップ表示 */
+    .steps { display: flex; gap: 4px; margin: 4px 0 12px; }
+    .step {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      line-height: 1.3;
+      padding: 8px 2px;
+      border-radius: 10px;
+      background: #e9edf2;
+      color: #8a94a0;
+      font-weight: bold;
+      position: relative;
+    }
+    .step .num { display: block; font-size: 15px; }
+    .step.active { background: var(--blue); color: #fff; box-shadow: 0 3px 10px rgba(26,115,232,.35); }
+    .step.done { background: var(--green-bg); color: var(--green); }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; font-size: 14px; color: var(--gray); gap: 8px;
+    }
+    .badge {
+      background: var(--blue-bg); color: #1967d2; padding: 4px 12px;
+      border-radius: 999px; font-weight: bold; font-size: 13px; white-space: nowrap;
+    }
+    h1 { font-size: 24px; margin: 6px 0 14px; text-align: center; word-break: break-word; }
+    p.sub { text-align: center; color: #555; line-height: 1.7; margin: 0 0 20px; }
+    input[type="text"] {
+      width: 100%; padding: 14px 16px; font-size: 18px;
+      border: 2px solid #d0d7de; border-radius: 12px; margin-bottom: 16px;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--blue); }
+    button {
+      width: 100%; padding: 18px; font-size: 18px; font-weight: bold;
+      border: none; border-radius: 14px; cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s; font-family: inherit;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .choice {
+      display: flex; align-items: center; gap: 14px; text-align: left;
+      margin-bottom: 12px; padding: 20px 18px; font-size: 20px; color: #fff;
+    }
+    .choice .emoji { font-size: 34px; line-height: 1; }
+    .choice small { display: block; font-size: 13px; font-weight: normal; opacity: .9; margin-top: 3px; }
+    .choice.selected { outline: 4px solid #222; outline-offset: 2px; }
+    .btn-ok { background: var(--green); }
+    .btn-unsure { background: var(--blue); }
+    .btn-help { background: var(--orange); }
+    .btn-sub { background: #eef1f5; color: #444; font-size: 14px; padding: 11px 14px; margin-top: 12px; }
+    .btn-done { background: var(--green); color: #fff; font-size: 20px; padding: 20px; margin-top: 4px; }
+    .hidden { display: none !important; }
+
+    /* 待機室 */
+    .lobby-anim { display: flex; justify-content: center; gap: 10px; margin: 18px 0 22px; }
+    .lobby-anim span {
+      width: 16px; height: 16px; border-radius: 50%; background: var(--blue);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .lobby-anim span:nth-child(2) { animation-delay: .15s; background: var(--green); }
+    .lobby-anim span:nth-child(3) { animation-delay: .3s; background: var(--orange); }
+    @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-14px); opacity: 1; } }
+    .counter {
+      text-align: center; background: var(--blue-bg); color: #1967d2;
+      border-radius: 14px; padding: 14px; font-size: 18px; font-weight: bold;
+    }
+    .counter b { font-size: 30px; margin: 0 4px; }
+
+    /* 回答そろい待ち */
+    .progress-label { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 8px; }
+    .progress-track { height: 22px; background: #e9edf2; border-radius: 999px; overflow: hidden; }
+    .progress-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #4d94ff, var(--blue));
+      transition: width .6s ease;
+    }
+    .my-choice {
+      margin: 18px 0 4px; padding: 12px; border-radius: 12px; text-align: center;
+      font-weight: bold; background: #f6f8fa;
+    }
+
+    /* マッチング結果 */
+    .match-box { border-radius: 16px; padding: 20px 16px; text-align: center; margin-bottom: 16px; }
+    .match-teach { background: var(--green-bg); border: 2px solid var(--green); }
+    .match-learn { background: var(--orange-bg); border: 2px solid var(--orange); }
+    .match-share { background: var(--blue-bg); border: 2px solid var(--blue); }
+    .group-num { font-size: 16px; font-weight: bold; color: #444; }
+    .group-num b { font-size: 34px; display: block; color: #222; }
+    .role-title { font-size: 22px; font-weight: bold; margin: 10px 0 14px; }
+    .partner-card {
+      background: #fff; border-radius: 12px; padding: 14px; margin: 8px 0;
+      font-size: 22px; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,0.06); word-break: break-word;
+    }
+    .partner-role { font-size: 13px; color: #666; font-weight: normal; display: block; margin-top: 4px; }
+    .done-msg {
+      background: var(--green-bg); color: var(--green); border-radius: 14px;
+      padding: 16px; text-align: center; font-weight: bold; font-size: 18px;
+    }
+    .note { text-align: center; font-size: 13px; color: #777; margin-top: 12px; line-height: 1.6; }
+
+    .big-emoji { font-size: 64px; text-align: center; margin: 4px 0 8px; }
+    .pop { animation: pop .5s ease; }
+    @keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .conn { text-align: center; font-size: 12px; color: #b3261e; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="steps" id="steps">
+      <div class="step" data-step="1"><span class="num">①</span>入室待機</div>
+      <div class="step" data-step="2"><span class="num">②</span>理解度を選択</div>
+      <div class="step" data-step="3"><span class="num">③</span>回答そろい待ち</div>
+      <div class="step" data-step="4"><span class="num">④</span>ペアで教え合い</div>
+    </div>
+
+    <div class="card">
+      <div id="topBar" class="header hidden">
+        <span id="studentNameLabel"></span>
+        <span id="roundBadge" class="badge">読み込み中...</span>
+      </div>
+
+      <!-- 名前入力 -->
+      <div id="viewLogin">
+        <div class="big-emoji">👋</div>
+        <h1>授業に参加しよう</h1>
+        <p class="sub">自分の名前（または出席番号＋名前）を入力してね</p>
+        <input type="text" id="nameInput" placeholder="例：12 佐藤はな" maxlength="20" autocomplete="off">
+        <button id="btnJoin" class="btn-primary" onclick="joinClass()">入室する</button>
+      </div>
+
+      <!-- ① 待機室 -->
+      <div id="viewLobby" class="hidden">
+        <h1>待機室に入りました</h1>
+        <div class="lobby-anim"><span></span><span></span><span></span></div>
+        <p class="sub">先生が授業をスタートするまで、<br>このまま少し待っててね。</p>
+        <div class="counter">現在 <b id="lobbyCount">0</b> 人が入室中</div>
+        <button class="btn-sub" onclick="changeName()">名前を変更する</button>
+      </div>
+
+      <!-- ② 理解度を選択 -->
+      <div id="viewAnswer" class="hidden">
+        <h1 id="questionTitle">第1問</h1>
+        <p class="sub">問題を解いてみて、<br>今の自分にいちばん近いものをえらんでね</p>
+        <button id="btn-ok" class="choice btn-ok" onclick="sendChoice('ok')">
+          <span class="emoji">😄</span><span>わかった！<small>教えられるよ</small></span>
+        </button>
+        <button id="btn-unsure" class="choice btn-unsure" onclick="sendChoice('unsure')">
+          <span class="emoji">🤔</span><span>だいたいOK<small>解けたけど確認したい</small></span>
+        </button>
+        <button id="btn-help" class="choice btn-help" onclick="sendChoice('help')">
+          <span class="emoji">🙋</span><span>教えてほしい！<small>いっしょに考えたい</small></span>
+        </button>
+        <button id="btnCancelRechoose" class="btn-sub hidden" onclick="cancelRechoose()">変更しないでもどる</button>
+      </div>
+
+      <!-- ③ 回答そろい待ち -->
+      <div id="viewWait" class="hidden">
+        <h1 id="waitTitle">第1問</h1>
+        <p class="sub">回答をおくりました！<br>みんなの回答がそろうまで待ってね。</p>
+        <div class="progress-label">
+          <span>みんなの回答状況</span>
+          <span id="progressText">回答済み: 0 / 0 人</span>
+        </div>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div class="my-choice" id="myChoiceText"></div>
+        <button class="btn-sub" onclick="rechoose()">✏️ 選択を変更する</button>
+        <p class="note">先生がマッチングすると、自動でペアが表示されるよ</p>
+      </div>
+
+      <!-- ④ ペアで教え合い -->
+      <div id="viewMatch" class="hidden">
+        <h1 id="matchTitle">ペア決定！</h1>
+        <div id="matchBox" class="match-box pop">
+          <div id="groupNumLabel" class="group-num"></div>
+          <div id="roleTitleLabel" class="role-title"></div>
+          <div id="partnerList"></div>
+        </div>
+        <button id="btnDone" class="btn-done" onclick="markDone()">🙌 教え合い完了！</button>
+        <div id="doneMsg" class="done-msg hidden">✅ 完了を先生に伝えたよ！<br><small>次の問題まで待ってね</small></div>
+      </div>
+
+      <!-- ④ 今回は回答なし -->
+      <div id="viewNoMatch" class="hidden">
+        <div class="big-emoji">⏳</div>
+        <h1>ペア発表中</h1>
+        <p class="sub">今回の問題には回答がなかったので、ペアはありません。<br>次の問題から参加しよう！</p>
+      </div>
+
+      <!-- 授業終了 -->
+      <div id="viewEnded" class="hidden">
+        <div class="big-emoji">🎉</div>
+        <h1>今日の授業はおしまい！</h1>
+        <p class="sub">おつかれさまでした！<br>よくがんばったね。</p>
+        <p class="note">先生が新しい授業を始めると、自動で待機室にもどります。</p>
+        <button class="btn-sub" onclick="changeName()">名前を変えて入り直す</button>
+      </div>
+
+      <p id="connNote" class="conn hidden">通信がうまくいっていません…自動で再接続します</p>
+    </div>
+  </div>
+
+  <script>
+    const VIEWS = ['viewLogin', 'viewLobby', 'viewAnswer', 'viewWait', 'viewMatch', 'viewNoMatch', 'viewEnded'];
+    const CHOICE_LABEL = {
+      ok: '😄 わかった！（教えられる）',
+      unsure: '🤔 だいたいOK（確認したい）',
+      help: '🙋 教えてほしい！'
+    };
+
+    let studentId = '';
+    let studentName = '';
+    let joined = false;
+    let isFetching = false;
+    let isRegistering = false;
+    let isSending = false;
+    let rechoosing = false;
+    let lastKey = '';
+    let lastStatus = null;
+    let pollTimer = null;
+
+    // ===== localStorage（使えない環境でも動くように） =====
+    function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+    function load(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
+
+    window.onload = function () {
+      studentId = load('teach_app_id');
+      if (!/^[A-Za-z0-9_\-]{4,64}$/.test(studentId)) {
+        studentId = 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        store('teach_app_id', studentId);
+      }
+      studentName = load('teach_app_name');
+      document.getElementById('nameInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') joinClass();
+      });
+      if (studentName) {
+        document.getElementById('nameInput').value = studentName;
+        enterApp();
+      } else {
+        setStep(1, false);
+      }
+    };
+
+    // ===== 入室 =====
+    function joinClass() {
+      const input = document.getElementById('nameInput').value.trim();
+      if (!input) { alert('名前を入力してください'); return; }
+      studentName = input.slice(0, 20);
+      store('teach_app_name', studentName);
+      enterApp();
+    }
+
+    function enterApp() {
+      joined = true;
+      document.getElementById('studentNameLabel').textContent = studentName + ' さん';
+      document.getElementById('topBar').classList.remove('hidden');
+      document.getElementById('btnJoin').disabled = true;
+      register(true);
+    }
+
+    function register(startPollingAfter) {
+      if (isRegistering) return;
+      isRegistering = true;
+      google.script.run
+        .withSuccessHandler(function (state) {
+          isRegistering = false;
+          document.getElementById('btnJoin').disabled = false;
+          renderState(state);
+          if (startPollingAfter) schedulePoll(state.status);
+        })
+        .withFailureHandler(function (err) {
+          isRegistering = false;
+          document.getElementById('btnJoin').disabled = false;
+          showConn(true);
+          // 混雑時は少し待って自動で再試行
+          setTimeout(function () { if (joined) register(startPollingAfter); }, 2500 + Math.random() * 2500);
+        })
+        .registerParticipant(studentId, studentName);
+    }
+
+    function changeName() {
+      joined = false;
+      if (pollTimer) clearTimeout(pollTimer);
+      document.getElementById('topBar').classList.add('hidden');
+      document.getElementById('nameInput').value = studentName;
+      showOnly('viewLogin');
+      setStep(1, false);
+    }
+
+    // ===== ポーリング =====
+    function schedulePoll(status) {
+      if (pollTimer) clearTimeout(pollTimer);
+      const delay = status === 'ENDED' ? 10000 : 3500 + Math.floor(Math.random() * 2000);
+      pollTimer = setTimeout(pollState, delay);
+    }
+
+    function pollState() {
+      if (!joined) return;
+      if (isFetching) { schedulePoll(lastStatus); return; }
+      isFetching = true;
+      google.script.run
+        .withSuccessHandler(function (state) {
+          isFetching = false;
+          showConn(false);
+          renderState(state);
+          schedulePoll(state.status);
+        })
+        .withFailureHandler(function () {
+          isFetching = false;
+          showConn(true);
+          schedulePoll(lastStatus);
+        })
+        .getStudentState(studentId);
+    }
+
+    // ===== 送信（混雑時は自動で再送） =====
+    const MAX_RETRY = 8;
+    /** google.script.run を呼び、失敗したら少し待って自動で送り直す。最後まで失敗したら onGiveUp */
+    function callWithRetry(fnName, args, onSuccess, onGiveUp, attempt) {
+      attempt = attempt || 0;
+      const runner = google.script.run
+        .withSuccessHandler(function (state) { showConn(false); onSuccess(state); })
+        .withFailureHandler(function (err) {
+          if (!joined) { onGiveUp(err, true); return; } // 名前変更などで退室した場合は黙って中止
+          if (attempt + 1 >= MAX_RETRY) { showConn(false); onGiveUp(err); return; }
+          showConn(true);
+          // 全員が同時に再送しないよう、待ち時間をばらけさせる
+          const wait = Math.min(1500 * Math.pow(1.4, attempt), 6000) + Math.random() * 2000;
+          setTimeout(function () { callWithRetry(fnName, args, onSuccess, onGiveUp, attempt + 1); }, wait);
+        });
+      runner[fnName].apply(runner, args);
+    }
+
+    // ===== 回答 =====
+    function sendChoice(choice) {
+      if (isSending) return;
+      isSending = true;
+      setChoiceButtonsDisabled(true);
+      callWithRetry('submitAnswer', [studentId, studentName, choice],
+        function (state) {
+          isSending = false;
+          rechoosing = false;
+          setChoiceButtonsDisabled(false);
+          renderState(state);
+        },
+        function (err, aborted) {
+          isSending = false;
+          setChoiceButtonsDisabled(false);
+          if (!aborted) alert((err && err.message) || '送信に失敗しました。もう一度押してください。');
+        });
+    }
+
+    function setChoiceButtonsDisabled(disabled) {
+      ['ok', 'unsure', 'help'].forEach(c => { document.getElementById('btn-' + c).disabled = disabled; });
+    }
+
+    function rechoose() {
+      rechoosing = true;
+      lastKey = '';
+      pollNowRender();
+    }
+
+    function cancelRechoose() {
+      rechoosing = false;
+      lastKey = '';
+      pollNowRender();
+    }
+
+    let lastState = null;
+    function pollNowRender() { if (lastState) renderState(lastState); }
+
+    function markDone() {
+      const btn = document.getElementById('btnDone');
+      btn.disabled = true;
+      callWithRetry('markGroupDone', [studentId],
+        function (state) { renderState(state); },
+        function (err, aborted) {
+          btn.disabled = false;
+          if (!aborted) alert((err && err.message) || '送信に失敗しました。もう一度押してください。');
+        });
+    }
+
+    // ===== 描画 =====
+    function renderState(state) {
+      if (!joined || !state) return;
+      lastState = state;
+
+      // ラウンドや状態が変わったら「選び直し中」を解除
+      const key = state.round + ':' + state.status;
+      if (lastKey && lastKey !== key) rechoosing = false;
+      const statusChanged = lastStatus !== null && lastStatus !== state.status;
+      lastKey = key;
+      lastStatus = state.status;
+
+      // リセット後など未登録になっていたら自動で入室し直す
+      if (!state.isRegistered && state.status !== 'ENDED') register(false);
+
+      document.getElementById('roundBadge').textContent = state.status === 'WAITING' ? '待機中' : state.title;
+      ['questionTitle', 'waitTitle'].forEach(id => { document.getElementById(id).textContent = state.title; });
+      document.getElementById('matchTitle').textContent = state.title + ' のペア';
+
+      switch (state.status) {
+        case 'WAITING':
+          document.getElementById('lobbyCount').textContent = state.totalJoined;
+          showOnly('viewLobby');
+          setStep(1, false);
+          break;
+
+        case 'ANSWERING':
+          if (state.myAnswer && !rechoosing) {
+            const total = Math.max(state.totalJoined, state.totalAnswered, 1);
+            const pct = Math.round(state.totalAnswered / total * 100);
+            document.getElementById('progressText').textContent = '回答済み: ' + state.totalAnswered + ' / ' + total + ' 人';
+            document.getElementById('progressFill').style.width = pct + '%';
+            document.getElementById('myChoiceText').textContent = 'あなたの選択：' + (CHOICE_LABEL[state.myAnswer] || '');
+            showOnly('viewWait');
+            setStep(3, false);
+          } else {
+            ['ok', 'unsure', 'help'].forEach(c => {
+              document.getElementById('btn-' + c).classList.toggle('selected', rechoosing && state.myAnswer === c);
+            });
+            document.getElementById('btnCancelRechoose').classList.toggle('hidden', !(rechoosing && state.myAnswer));
+            showOnly('viewAnswer');
+            setStep(2, false);
+          }
+          break;
+
+        case 'MATCHED':
+          if (state.matchInfo) {
+            renderMatchView(state.matchInfo, statusChanged);
+            showOnly('viewMatch');
+            if (statusChanged && navigator.vibrate) { try { navigator.vibrate(200); } catch (e) {} }
+          } else {
+            showOnly('viewNoMatch');
+          }
+          setStep(4, false);
+          break;
+
+        case 'ENDED':
+          showOnly('viewEnded');
+          setStep(4, true);
+          break;
+      }
+    }
+
+    function renderMatchView(info, animate) {
+      const box = document.getElementById('matchBox');
+      const groupNumEl = document.getElementById('groupNumLabel');
+      const roleTitleEl = document.getElementById('roleTitleLabel');
+      const listEl = document.getElementById('partnerList');
+
+      let boxClass = 'match-share';
+      let roleTitle = '解き方を確認し合おう！';
+      if (info.groupType === 'all_help') {
+        boxClass = 'match-learn';
+        roleTitle = 'みんなで先生と一緒に確認しよう！';
+      } else if (info.myRole === 'teach') {
+        boxClass = 'match-teach';
+        roleTitle = '😄 教えてあげよう！';
+      } else if (info.myRole === 'learn') {
+        boxClass = 'match-learn';
+        roleTitle = '🙋 教えてもらおう！';
+      } else {
+        roleTitle = '🤝 解き方を確認し合おう！';
+      }
+      box.className = 'match-box ' + boxClass + (animate ? ' pop' : '');
+
+      groupNumEl.innerHTML = info.groupType === 'all_help'
+        ? 'クラス全体'
+        : 'グループ<b>' + escapeHtml(info.groupNo) + '</b>';
+      roleTitleEl.textContent = roleTitle;
+
+      if (info.groupType === 'all_help') {
+        listEl.innerHTML = '';
+      } else if (!info.partners || info.partners.length === 0) {
+        listEl.innerHTML = '<div class="partner-card">先生に声をかけてね</div>';
+      } else {
+        listEl.innerHTML = info.partners.map(p => {
+          let roleText = 'いっしょに確認する人';
+          if (p.role === 'teach') roleText = info.myRole === 'teach' ? 'いっしょに教える人' : '教えてくれる人';
+          else if (p.role === 'learn') roleText = info.myRole === 'learn' ? 'いっしょに教わる人' : '教えてあげる人';
+          return '<div class="partner-card">' + escapeHtml(p.name) + ' さん<span class="partner-role">' + roleText + '</span></div>';
+        }).join('');
+      }
+
+      const done = !!info.done;
+      const btn = document.getElementById('btnDone');
+      btn.classList.toggle('hidden', done);
+      btn.disabled = false;
+      document.getElementById('doneMsg').classList.toggle('hidden', !done);
+    }
+
+    function showOnly(viewId) {
+      VIEWS.forEach(id => document.getElementById(id).classList.toggle('hidden', id !== viewId));
+    }
+
+    function setStep(current, allDone) {
+      document.querySelectorAll('.step').forEach(el => {
+        const n = Number(el.dataset.step);
+        el.classList.toggle('active', !allDone && n === current);
+        el.classList.toggle('done', allDone || n < current);
+      });
+    }
+
+    function showConn(show) {
+      document.getElementById('connNote').classList.toggle('hidden', !show);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+  </script>
+</body>
+</html>

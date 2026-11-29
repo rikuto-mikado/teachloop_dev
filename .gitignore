@@ -1,0 +1,26 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Secrets & local env (examples are fine)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs, caches, coverage
+*.log
+__pycache__/
+.coverage
+htmlcov/
+
+# Claude / Claude Code (local only — never committed)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.claude-*
+.mcp.json
