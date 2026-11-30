@@ -45,6 +45,11 @@ const hostCopyJa = {
   lock: '入室を締め切る',
   unlock: '締め切りを解除する',
   lockedBadge: '締め切り中',
+  /** In class, the header's ⋯ menu holds what the second row shows in the lobby. */
+  classMenu: {
+    end: '授業を終了する',
+    reset: '待機室（最初）にリセット',
+  },
   lockedToast: '入室を締め切りました。参加済みの生徒は再接続できます。',
   unlockedToast: '入室の受付を再開しました。',
   participants: (count: number, max: number) => `${count} / ${max}人`,
@@ -74,6 +79,38 @@ const hostCopyJa = {
       `回答済み ${answered} / ${joined} 人。そろったらマッチングしましょう。`,
     hintMatched: '教え合いが終わったら次の問題へ進みましょう。',
     hintEnded: '次の授業を始めるときにリセットしてください。',
+  },
+
+  /** In class (ANSWERING / MATCHED): the compact bar, the next-question dialog, the dock. */
+  classBar: {
+    answered: '回答済み',
+    done: '教え合い完了',
+    groupsUnit: 'グループ',
+    peopleUnit: '人',
+    answeredAria: (answered: number, joined: number) => `回答済み ${answered} / ${joined}人`,
+    doneAria: (done: number, total: number) => `教え合い完了 ${done} / ${total}グループ`,
+    recheck: (answered: number, asked: number) => `もう一回チェック ${answered} / ${asked}人`,
+    next: '次の問題へ',
+    nextPreview: (title: string) => `次の問題：${title}`,
+    readyAll: 'すべてのグループが教え合いを終えました。次の問題へ進みましょう。',
+    readyMost: (done: number, total: number) =>
+      `${total}グループ中${done}グループが終わりました。そろそろ次の問題へ。`,
+    readyTime: '時間になりました。次の問題へ進めます。',
+    nextTitle: (n: number) => `次の問題（第${n}問）`,
+    nextDescription: 'はじめると、生徒の画面がいっせいに次の問題に切り替わります。',
+    startNext: (n: number) => `第${n}問をはじめる`,
+    or: 'または',
+    endInstead: 'ここで授業を終了して、まとめを見る',
+    answers: '回答の内訳',
+    answersAria: '回答の内訳を開く',
+    timerAria: (clock: string) => `教え合いタイマー：残り ${clock}（操作を開く）`,
+    timerIdleAria: '教え合いタイマー（開始する）',
+    timerUp: '時間',
+    timer: 'タイマー',
+    doneShort: '完了',
+    callsShort: '呼び出し',
+    callsAria: (n: number) => (n === 0 ? '呼び出しはありません' : `呼び出し ${n}件（一覧へ）`),
+    question: (n: number) => `第${n}問`,
   },
 
   confirm: {
@@ -161,6 +198,11 @@ const hostCopyJa = {
     allHelp: '全員で先生と確認',
     done: '完了',
     roles: { teach: '教える', learn: '教わる', share: '確認し合う' },
+    count: (groups: number, people: number) => `${groups}グループ・${people}人`,
+    groupWord: 'グループ',
+    chatAria: (label: string, n: number) =>
+      n > 0 ? `${label}のチャットを開く（${n}件）` : `${label}のチャットを開く`,
+    details: (label: string) => `${label}のメンバーを表示`,
   },
 
   summary: {
@@ -338,6 +380,11 @@ const hostCopyJa = {
     order: (n: number) => `${n}番目`,
     moreTitle: 'このあと回るグループ',
     moreAria: (n: number) => `ほかに${n}グループが待っています（一覧を開く）`,
+    nextUp: 'このあと',
+    queueAria: (labels: string[]) =>
+      `ほかに待っているグループ（よばれた順）：${labels.join('、')}（一覧を開く）`,
+    moreRow: (n: number) => `ほかに ${n} グループ`,
+    moreRowSub: 'よばれた順に見る',
     cardBadge: 'よんでいます',
     waited: (ms: number) => (ms < 60_000 ? 'たった今' : `${Math.floor(ms / 60_000)}分待ち`),
     documentTitle: '【よばれています】',
@@ -360,6 +407,7 @@ const hostCopyJa = {
   demo: {
     banner: 'デモモード',
     bannerShort: '架空の生徒30人が自動で動きます。',
+    pill: 'デモ',
     fixed: 'デモ用の問題',
     fixedNote: 'デモでは問題は固定です。そのまま進めてみましょう。',
     finish: '授業を終了してまとめを見る',

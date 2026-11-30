@@ -1,6 +1,4 @@
 import { Plus, TimerOff } from 'lucide-react';
-import { sound } from '@/lib/sound';
-import { useEffect, useRef } from 'react';
 import { Glyph } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -27,8 +25,9 @@ export function TimerControl({
   onSettings,
   layout = 'bar',
 }: {
-  /** 'bar': one wide row; 'panel': a stacked card for the sidebar. */
-  layout?: 'bar' | 'panel';
+  /** 'bar': one wide row; 'panel': a stacked card for the sidebar; 'bare': the panel's
+   *  content without its card (inside a floating panel on phones). */
+  layout?: 'bar' | 'panel' | 'bare';
   view: TeacherView;
   clockOffset: number;
   busy: BusyKey;
@@ -40,45 +39,21 @@ export function TimerControl({
 }) {
   const t = hostCopy.timer;
   const countdown = useCountdown(view.timer, clockOffset);
-  const expired = countdown?.expired ?? false;
 
-  // The time-up bell plays once, on the transition (not when the console opens late).
-  const wasRunning = useRef(false);
-  useEffect(() => {
-    if (!expired) {
-      wasRunning.current = countdown !== null;
-      return;
-    }
-    if (wasRunning.current) sound.play('timeUp');
-    wasRunning.current = false;
-  }, [expired, countdown]);
   const disabled = offline || busy !== null;
   const { autoStart, seconds } = view.timerSettings;
 
-  if (layout === 'panel') {
+  if (layout !== 'bar') {
     const clock = countdown ? formatClock(countdown.remainingMs) : null;
     const warn = countdown !== null && !countdown.expired && countdown.remainingMs <= 30_000;
-    return (
-      <Card
-        variant="glass"
-        className={cn(
-          'p-3.5 transition-colors duration-(--duration-slow) lg:short:p-3',
-          countdown?.expired
-            ? 'bg-help-soft ring-2 ring-help'
-            : warn
-              ? 'bg-help-soft/60 ring-2 ring-help/50'
-              : countdown
-                ? 'bg-brand-soft/60 ring-2 ring-brand/25'
-                : '',
-        )}
-      >
+    const alert = countdown?.expired === true || warn;
+    const body = (
+      <>
         <div className="flex items-center gap-2.5 px-0.5">
           <span
             className={cn(
-              'grid size-9 shrink-0 place-items-center rounded-full',
-              countdown?.expired || warn
-                ? 'bg-help text-white dark:text-canvas'
-                : 'bg-help-soft text-help-ink',
+              'grid size-9 shrink-0 place-items-center rounded-full transition-colors',
+              alert ? 'bg-help text-white dark:text-canvas' : 'bg-surface-2 text-muted',
             )}
           >
             <Glyph name={countdown?.expired ? 'alarm' : 'stopwatch'} className="size-5" />
@@ -87,27 +62,12 @@ export function TimerControl({
           {countdown && !countdown.expired ? (
             <span className="text-xs font-bold text-muted">{t.remaining}</span>
           ) : null}
-          {/* Phones: the clock sits in this row, so the card stays one compact block. */}
-          {countdown && clock && !countdown.expired ? (
-            <span
-              className={cn(
-                'tnum text-3xl leading-none font-extrabold lg:hidden',
-                warn ? 'text-help-ink' : 'text-brand-ink',
-              )}
-              aria-hidden="true"
-            >
-              {clock}
-            </span>
-          ) : null}
         </div>
 
         {countdown && clock ? (
           <>
             <div
-              className={cn(
-                'mt-2 flex items-end justify-between gap-3 px-0.5',
-                !countdown.expired && 'max-lg:sr-only',
-              )}
+              className="mt-2 flex items-end justify-between gap-3 px-0.5"
               role="timer"
               aria-label={t.ariaRemaining(clock)}
             >
@@ -116,26 +76,27 @@ export function TimerControl({
                   {t.timeUp}
                 </span>
               ) : (
+                // Calm ink while it runs; orange only for the last 30 seconds.
                 <span
                   className={cn(
-                    'tnum text-5xl leading-none font-extrabold',
-                    warn ? 'text-help-ink' : 'text-brand-ink',
+                    'tnum text-5xl leading-none font-extrabold transition-colors',
+                    warn ? 'text-help-ink' : 'text-ink',
                   )}
                 >
                   {clock}
                 </span>
               )}
             </div>
-            <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-surface/80 max-lg:mt-2.5">
+            <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-surface-3">
               <div
                 className={cn(
-                  'absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-linear',
-                  warn || countdown.expired ? 'bg-help' : 'bg-brand',
+                  'absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-1000 ease-linear',
+                  alert ? 'bg-help' : 'bg-ink-2/70',
                 )}
                 style={{ width: `${countdown.fraction * 100}%` }}
               />
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 max-lg:mt-2.5">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <Button
                 size="sm"
                 variant="secondary"
@@ -192,6 +153,22 @@ export function TimerControl({
             </label>
           </>
         )}
+      </>
+    );
+    if (layout === 'bare') return body;
+    return (
+      <Card
+        variant="glass"
+        className={cn(
+          'p-3.5 transition-colors duration-(--duration-slow) lg:short:p-3',
+          countdown?.expired
+            ? 'bg-help-soft ring-2 ring-help'
+            : warn
+              ? 'bg-help-soft/60 ring-2 ring-help/50'
+              : '',
+        )}
+      >
+        {body}
       </Card>
     );
   }

@@ -1,6 +1,7 @@
 import { ChevronDown, MessageCircle } from 'lucide-react';
 import { Glyph, MoodFace } from '@/components/icons/Glyph';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { PHONE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { GroupMarkBadge } from '@/components/group/GroupMarkBadge';
 import { Card, SectionTitle } from '@/components/ui/Card';
 import { SwitchButton } from '@/components/ui/Switch';
@@ -8,21 +9,23 @@ import { CompactSelect } from '@/components/ui/CompactSelect';
 import { Popover } from '@/components/ui/Popover';
 import type { GlyphName } from '@/components/icons/glyphs';
 import { cn } from '@/lib/cn';
-import type { GroupMemberView, GroupView, Role, TeacherView } from '@/types/protocol';
+import type { GroupMemberView, GroupView, TeacherView } from '@/types/protocol';
 import { commonCopy } from '@/lib/commonCopy';
 import { hostCopy } from './copy';
-import { groupCardId, openCalls, recheckProgress } from './logic';
+import { groupCardId, groupLabel, openCalls } from './logic';
 import { PrivateName } from './privacy';
-
-const ROLE_BADGE: Record<Role, string> = {
-  teach: 'bg-ok-soft text-ok-ink',
-  learn: 'bg-help-soft text-help-ink',
-  share: 'bg-unsure-soft text-unsure-ink',
-};
 
 /** From this many members a card spans two columns (members in two columns). */
 const BIG_GROUP = 5;
 
+/**
+ * The groups while they teach. Calm by default — white cards, ink text, roles as quiet
+ * words — so colour keeps one meaning each: orange = this group needs you (a call), green =
+ * done (and the card sinks back), the group mark = how students find each other.
+ *
+ * Wide: cards in a grid (its own scrolling frame). Phones: one line per group (mark, number,
+ * names, state), tap to open its members, so a whole class fits in a short scroll.
+ */
 export function GroupsGrid({
   view,
   onOpenChat,
@@ -49,39 +52,28 @@ export function GroupsGrid({
   offline: boolean;
 }) {
   const g = hostCopy.groups;
-  const recheck = view.recheckEnabled ? recheckProgress(view.groups) : null;
-  // 先生をよぶ: place in the queue, oldest call first.
-  const isBig = (group: GroupView) => group.members.length >= BIG_GROUP;
-  const showChat = (group: GroupView) =>
-    (view.chatEnabled || group.messageCount > 0) && group.members.length > 1;
+  const phone = useMediaQuery(PHONE_QUERY);
   const callOrder = new Map(openCalls(view.groups).map((group, i) => [group.groupNo, i + 1]));
+  const people = view.groups.reduce((sum, group) => sum + group.members.length, 0);
+  const cardProps = (group: GroupView): CardProps => ({
+    group,
+    place: callOrder.get(group.groupNo) ?? null,
+    serverNow,
+    recheck: view.recheckEnabled,
+    chat: (view.chatEnabled || group.messageCount > 0) && group.members.length > 1,
+    onOpenChat,
+  });
   return (
     <Card variant="glass" className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-        <SectionTitle className="mr-auto">
-          <Glyph name="pair" className="size-6 text-ok" />
-          {g.title}
+      <div className="flex items-center gap-2.5">
+        <SectionTitle className="min-w-0">
+          <Glyph name="pair" className="size-6 text-muted" />
+          <span className="truncate">{g.title}</span>
         </SectionTitle>
-        {/* Phones: title + settings on the first line, the progress chips on the next. */}
-        <span className="order-2 basis-full sm:hidden" aria-hidden="true" />
-        <span
-          className="tnum order-3 inline-flex items-center gap-1.5 rounded-full bg-ok-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-ok-ink sm:order-none"
-          aria-live="polite"
-        >
-          <Glyph name="check" className="size-4" />
-          {g.progress(view.doneGroups, view.groups.length)}
+        <span className="tnum mr-auto hidden truncate text-sm font-bold text-muted min-[420px]:inline">
+          {g.count(view.groups.length, people)}
         </span>
-        {recheck && recheck.asked > 0 ? (
-          <span
-            className="tnum order-3 inline-flex animate-pop-in items-center gap-1.5 rounded-full bg-brand-soft py-1.5 pr-3 pl-2.5 text-sm font-extrabold whitespace-nowrap text-brand-ink sm:order-none"
-            aria-label={hostCopy.recheck.progressAria(recheck.answered, recheck.asked)}
-          >
-            <Glyph name="recheck" className="size-4" />
-            {hostCopy.recheck.progress(recheck.answered, recheck.asked)}
-          </span>
-        ) : null}
         <GroupOptions
-          className="order-1 sm:order-none"
           view={view}
           offline={offline}
           onGroupSize={onGroupSize}
@@ -92,127 +84,333 @@ export function GroupsGrid({
           chatBusy={chatBusy}
         />
       </div>
-      {/* The cards: a frame that fills the screen on wide layouts and scrolls inside. */}
-      <div className="@container -mx-1 mt-3 min-h-0 px-1 pt-1 pb-2 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-        {/* Side by side, cards in one row share its height (members on top, chat on the
-            bottom edge), so a row never looks ragged; each row is as tall as it needs, so one
-            big group doesn't stretch the whole grid. Big groups (5+) take two columns and list
-            members in two columns, so a 6-person group is as tall as a trio; the class-wide
-            group takes the whole row. One column (phones) keeps natural heights. */}
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] items-start gap-3 @min-[29.5rem]:items-stretch">
+      {phone ? (
+        <ul className="mt-3 flex flex-col gap-1.5">
           {view.groups.map((group) => (
-            <li
-              key={group.groupNo}
-              id={groupCardId(group.groupNo)}
-              tabIndex={-1}
-              className={cn(
-                group.groupType === 'all_help'
-                  ? 'col-span-full'
-                  : isBig(group) && '@min-[29.5rem]:col-span-2',
-                '@container/card flex animate-fade-up scroll-mt-24 flex-col rounded-lg p-3.5 ring-2 transition-colors duration-(--duration-slow) ring-inset focus:outline-none',
-                group.done
-                  ? 'bg-ok-soft ring-ok'
-                  : group.helpCalledAt !== null
-                    ? // Called: the border breathes orange (outline colour only), the card
-                      // keeps its size, so nothing else in the grid moves.
-                      'animate-call-glow bg-help-soft/60 ring-transparent outline-[3px] outline-offset-[-3px] outline-help outline-solid'
-                    : 'bg-surface shadow-soft ring-line',
-              )}
-            >
-              {/* One line at every width: the mark and number never shrink; on a narrow card
-                  (< 17rem, e.g. four columns on a laptop) the badges drop their words and keep
-                  the icon + number, so two-digit groups and queue places never collide. */}
-              <h3
-                className={cn(
-                  'mb-2 flex items-center gap-2 font-extrabold',
-                  group.done ? 'text-ok-ink' : 'text-unsure-ink',
-                )}
-              >
-                <span className="flex min-w-0 flex-1 items-center gap-2.5 @max-[15rem]/card:gap-2">
-                  {group.groupType !== 'all_help' ? (
-                    <GroupMarkBadge groupNo={group.groupNo} size="md" />
-                  ) : null}
-                  <span
-                    className={cn(
-                      'min-w-0 truncate',
-                      group.groupType !== 'all_help' && 'tnum text-lg @max-[15rem]/card:text-base',
-                    )}
-                  >
-                    {group.groupType === 'all_help' ? g.allHelp : g.group(group.groupNo)}
-                  </span>
-                </span>
-                {group.done ? (
-                  <span className="inline-flex shrink-0 animate-pop-in items-center gap-1 rounded-full bg-ok py-0.5 pr-2.5 pl-1.5 text-xs whitespace-nowrap text-white @max-[17rem]/card:px-1 dark:text-canvas">
-                    <Glyph name="check" className="size-3.5" />
-                    <span className="@max-[17rem]/card:sr-only">{g.done}</span>
-                  </span>
-                ) : group.helpCalledAt !== null ? (
-                  // Same slot as 完了: the place in the teacher's queue, no extra height.
-                  <span
-                    className="tnum inline-flex shrink-0 animate-pop-in items-center gap-1 rounded-full bg-help py-0.5 pr-2.5 pl-1.5 text-xs whitespace-nowrap text-white @max-[17rem]/card:pr-2 dark:text-canvas"
-                    title={`${hostCopy.helpCalls.order(callOrder.get(group.groupNo) ?? 1)}${commonCopy.sep}${hostCopy.helpCalls.waited(serverNow - group.helpCalledAt)}`}
-                  >
-                    <Glyph name="bell" className="size-3.5 origin-[50%_20%] animate-bell-ring" />
-                    <span className="hidden @min-[17rem]/card:inline">
-                      {hostCopy.helpCalls.order(callOrder.get(group.groupNo) ?? 1)}
-                    </span>
-                    <span className="@min-[17rem]/card:hidden" aria-hidden="true">
-                      {callOrder.get(group.groupNo) ?? 1}
-                    </span>
-                    <span className="sr-only @min-[17rem]/card:hidden">
-                      {hostCopy.helpCalls.order(callOrder.get(group.groupNo) ?? 1)}
-                    </span>
-                  </span>
-                ) : null}
-              </h3>
-              <ul
-                className={cn(
-                  'flex flex-col gap-1.5',
-                  (isBig(group) || group.groupType === 'all_help') &&
-                    '@min-[29.5rem]:grid @min-[29.5rem]:grid-cols-2 @min-[29.5rem]:gap-x-2',
-                  group.groupType === 'all_help' && '@min-[44rem]:grid-cols-3',
-                  showChat(group) && 'mb-2.5',
-                )}
-              >
-                {group.members.map((member, i) => (
-                  <li
-                    key={`${member.name}-${i}`}
-                    className="flex items-center justify-between gap-2 rounded-sm bg-surface-2 px-3 py-1.5 text-[15px] font-bold"
-                  >
-                    <PrivateName className="min-w-0 flex-1 truncate">{member.name}</PrivateName>
-                    <span
-                      className={cn(
-                        'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold',
-                        ROLE_BADGE[member.role],
-                      )}
-                    >
-                      {g.roles[member.role]}
-                    </span>
-                    {view.recheckEnabled && group.done ? <RecheckMark member={member} /> : null}
-                  </li>
-                ))}
-              </ul>
-              {showChat(group) ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenChat(group.groupNo)}
-                  className={cn(
-                    // mt-auto: the chat row sits on the card's bottom edge in a stretched row.
-                    'tnum mt-auto inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-sm text-sm font-bold transition-colors',
-                    group.messageCount > 0
-                      ? 'bg-brand-soft text-brand-ink hover:bg-brand-soft/70'
-                      : 'text-muted hover:bg-surface-3',
-                  )}
-                >
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  {hostCopy.chat.openGroup(group.messageCount)}
-                </button>
-              ) : null}
-            </li>
+            <GroupRow key={group.groupNo} {...cardProps(group)} />
           ))}
         </ul>
-      </div>
+      ) : (
+        // The cards: a frame that fills the screen on wide layouts and scrolls inside.
+        <div className="@container -mx-1 mt-3 min-h-0 px-1 pt-1 pb-2 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+          {/* Side by side, cards in one row share its height (members on top), so a row never
+              looks ragged; each row is as tall as it needs. Big groups (5+) take two columns
+              and list members in two columns, so a 6-person group is as tall as a trio; the
+              class-wide group takes the whole row. */}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(13.5rem,100%),1fr))] items-start gap-2.5 @min-[29.5rem]:items-stretch">
+            {view.groups.map((group) => (
+              <GroupCard key={group.groupNo} {...cardProps(group)} />
+            ))}
+          </ul>
+        </div>
+      )}
     </Card>
+  );
+}
+
+interface CardProps {
+  group: GroupView;
+  /** Place in the 先生をよぶ queue (1 = next), or null when not calling. */
+  place: number | null;
+  serverNow: number;
+  recheck: boolean;
+  chat: boolean;
+  onOpenChat: (groupNo: number) => void;
+}
+
+/** Shared by card and row: the state's frame (calling breathes orange; done sinks back). */
+function frame(group: GroupView): string {
+  return group.done
+    ? 'bg-surface-2/70 ring-1 ring-line'
+    : group.helpCalledAt !== null
+      ? // Called: the border breathes orange (outline colour only), so nothing else moves.
+        'animate-call-glow bg-help-soft/50 outline-[3px] outline-offset-[-3px] outline-help outline-solid'
+      : 'bg-surface shadow-soft ring-1 ring-line';
+}
+
+function GroupCard({ group, place, serverNow, recheck, chat, onOpenChat }: CardProps) {
+  const g = hostCopy.groups;
+  const big = group.members.length >= BIG_GROUP;
+  const label = groupLabel(group);
+  return (
+    <li
+      id={groupCardId(group.groupNo)}
+      tabIndex={-1}
+      className={cn(
+        group.groupType === 'all_help' ? 'col-span-full' : big && '@min-[29.5rem]:col-span-2',
+        '@container/card flex animate-fade-up scroll-mt-24 flex-col rounded-lg p-3 transition-[background-color,box-shadow] duration-(--duration-slow) ring-inset focus:outline-none',
+        frame(group),
+      )}
+    >
+      {/* One line at every width: the mark and number never shrink; on a narrow card
+          (< 17rem, e.g. four columns on a laptop) the badges keep only icon + number. */}
+      <h3 className="mb-1.5 flex h-9 items-center gap-2 font-extrabold">
+        <span className="flex min-w-0 flex-1 items-center gap-2.5 @max-[15rem]/card:gap-2">
+          {group.groupType !== 'all_help' ? (
+            <GroupMarkBadge
+              groupNo={group.groupNo}
+              size="md"
+              className={cn('size-9 text-lg transition-opacity', group.done && 'opacity-60')}
+            />
+          ) : null}
+          {group.groupType === 'all_help' ? (
+            <span className={cn('min-w-0 truncate', group.done ? 'text-muted' : 'text-ink')}>
+              {label}
+            </span>
+          ) : (
+            <span className={cn('tnum min-w-0', group.done ? 'text-muted' : 'text-ink')}>
+              {/* Roomy cards: 「グループ 7」 on one line. Narrow cards (four columns on a
+                  laptop, with chat and a call badge beside it): the word sits small above
+                  the number, so the number is never cut off. */}
+              <span className="block truncate text-lg @max-[17rem]/card:hidden">{label}</span>
+              <span className="hidden leading-none @max-[17rem]/card:block" aria-hidden="true">
+                <span className="block text-[11px] font-bold whitespace-nowrap text-muted">
+                  {g.groupWord}
+                </span>
+                <span className="block text-lg">{group.groupNo}</span>
+              </span>
+              <span className="hidden @max-[17rem]/card:sr-only @max-[17rem]/card:block">
+                {label}
+              </span>
+            </span>
+          )}
+        </span>
+        {chat ? <ChatButton group={group} label={label} onOpenChat={onOpenChat} /> : null}
+        <StateBadge group={group} place={place} serverNow={serverNow} />
+      </h3>
+      <ul
+        className={cn(
+          'flex flex-col',
+          (big || group.groupType === 'all_help') &&
+            '@min-[29.5rem]:grid @min-[29.5rem]:grid-cols-2 @min-[29.5rem]:gap-x-4',
+          group.groupType === 'all_help' && '@min-[44rem]:grid-cols-3',
+        )}
+      >
+        {group.members.map((member, i) => (
+          <MemberLine
+            key={`${member.name}-${i}`}
+            member={member}
+            done={group.done}
+            recheck={recheck && group.done}
+          />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** Phones: one line per group; tap to see its members (roles, もう一回チェック, chat). */
+function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardProps) {
+  const g = hostCopy.groups;
+  const [open, setOpen] = useState(false);
+  const label = groupLabel(group);
+  const panelId = useId();
+  return (
+    <li
+      id={groupCardId(group.groupNo)}
+      tabIndex={-1}
+      className={cn(
+        'animate-fade-up scroll-mt-40 rounded-lg transition-[background-color,box-shadow] duration-(--duration-slow) ring-inset focus:outline-none',
+        frame(group),
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={g.details(label)}
+        className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg py-2 pr-2.5 pl-2.5 text-left"
+      >
+        {group.groupType !== 'all_help' ? (
+          <GroupMarkBadge
+            groupNo={group.groupNo}
+            size="sm"
+            className={cn(group.done && 'opacity-60')}
+          />
+        ) : (
+          <span className="grid size-7 shrink-0 place-items-center rounded-[9px] bg-help-soft text-help-ink">
+            <Glyph name="people" className="size-4.5" />
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span
+            className={cn(
+              'tnum truncate text-[15px] font-extrabold',
+              group.done ? 'text-muted' : 'text-ink',
+            )}
+          >
+            {label}
+          </span>
+          <span className="mt-0.5 truncate text-[13px] font-bold text-muted">
+            {group.members.map((m, i) => (
+              <span key={`${m.name}-${i}`}>
+                {i > 0 ? commonCopy.sep : null}
+                <PrivateName>{m.name}</PrivateName>
+              </span>
+            ))}
+          </span>
+        </span>
+        {/* The chat opens from the details; here only how lively it is. */}
+        {/* Hidden while calling (the call matters more) and on 320px phones. */}
+        {chat && group.messageCount > 0 && place === null ? (
+          <span className="tnum inline-flex shrink-0 items-center gap-0.5 text-xs font-extrabold text-muted max-[359px]:hidden">
+            <MessageCircle className="size-3.5" aria-hidden="true" />
+            {group.messageCount}
+          </span>
+        ) : null}
+        <StateBadge group={group} place={place} serverNow={serverNow} compact />
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 text-faint transition-transform duration-(--duration-base)',
+            open && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <ul id={panelId} className="animate-fade-up px-3 pb-2.5">
+          {group.members.map((member, i) => (
+            <MemberLine
+              key={`${member.name}-${i}`}
+              member={member}
+              done={group.done}
+              recheck={recheck && group.done}
+            />
+          ))}
+          {chat ? (
+            <li className="pt-1.5">
+              <button
+                type="button"
+                onClick={() => onOpenChat(group.groupNo)}
+                className="tnum inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-surface-2 text-sm font-bold text-ink-2 ring-1 ring-line transition-colors ring-inset active:bg-surface-3"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                {hostCopy.chat.openGroup(group.messageCount)}
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+/** A member: name, then the role as a quiet word (and the もう一回チェック face when done). */
+function MemberLine({
+  member,
+  done,
+  recheck,
+}: {
+  member: GroupMemberView;
+  done: boolean;
+  recheck: boolean;
+}) {
+  const g = hostCopy.groups;
+  return (
+    <li className="flex min-h-8 items-center gap-2 border-t border-line/60 px-0.5 py-1 first:border-t-0">
+      <PrivateName
+        className={cn(
+          'min-w-0 flex-1 truncate text-[15px] font-bold',
+          done ? 'text-ink-2' : 'text-ink',
+        )}
+      >
+        {member.name}
+      </PrivateName>
+      <span
+        className={cn(
+          'shrink-0 text-xs font-bold',
+          member.role === 'teach' ? 'text-ink-2' : 'text-muted',
+        )}
+      >
+        {g.roles[member.role]}
+      </span>
+      {recheck ? <RecheckMark member={member} /> : null}
+    </li>
+  );
+}
+
+/** The group chat, as a small icon with its message count (opens the chat monitor). */
+function ChatButton({
+  group,
+  label,
+  onOpenChat,
+}: {
+  group: GroupView;
+  label: string;
+  onOpenChat: (groupNo: number) => void;
+}) {
+  const n = group.messageCount;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenChat(group.groupNo)}
+      aria-label={hostCopy.groups.chatAria(label, n)}
+      title={hostCopy.groups.chatAria(label, n)}
+      className={cn(
+        // Narrowest cards (five columns on a projector): the icon alone, the count stays in
+        // its name, so the group number keeps its room.
+        'tnum inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs font-extrabold transition-colors @max-[13rem]/card:px-0',
+        n > 0
+          ? 'bg-surface-2 text-ink-2 ring-1 ring-line ring-inset hover:bg-surface-3 hover:text-ink'
+          : 'text-faint hover:bg-surface-2 hover:text-muted',
+      )}
+    >
+      <MessageCircle className="size-4" aria-hidden="true" />
+      {n > 0 ? (
+        <span className="@max-[13rem]/card:hidden" aria-hidden="true">
+          {n}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** 完了 or the place in the call queue, in one slot (never adds height). */
+function StateBadge({
+  group,
+  place,
+  serverNow,
+  compact = false,
+}: {
+  group: GroupView;
+  place: number | null;
+  serverNow: number;
+  /** Phones: icon + number only. */
+  compact?: boolean;
+}) {
+  const g = hostCopy.groups;
+  const h = hostCopy.helpCalls;
+  if (group.done) {
+    return (
+      <span
+        className={cn(
+          'inline-flex h-7 shrink-0 animate-pop-in items-center gap-1 rounded-full bg-ok-soft pr-2.5 pl-1.5 text-xs font-extrabold whitespace-nowrap text-ok-ink',
+          compact
+            ? 'w-7 justify-center px-0'
+            : '@max-[17rem]/card:w-7 @max-[17rem]/card:justify-center @max-[17rem]/card:px-0',
+        )}
+        title={g.done}
+      >
+        <Glyph name="check" className="size-4" />
+        <span className={cn(compact ? 'sr-only' : '@max-[17rem]/card:sr-only')}>{g.done}</span>
+      </span>
+    );
+  }
+  if (group.helpCalledAt === null || place === null) return null;
+  const order = h.order(place);
+  return (
+    <span
+      className="tnum inline-flex h-7 shrink-0 animate-pop-in items-center gap-1 rounded-full bg-help pr-2.5 pl-1.5 text-xs font-extrabold whitespace-nowrap text-white dark:text-canvas"
+      title={`${order}${commonCopy.sep}${h.waited(serverNow - group.helpCalledAt)}`}
+    >
+      <Glyph name="bell" className="size-4 origin-[50%_20%] animate-bell-ring" />
+      <span className={cn(compact ? 'hidden' : 'hidden @min-[17rem]/card:inline')}>{order}</span>
+      <span className={cn(!compact && '@min-[17rem]/card:hidden')} aria-hidden="true">
+        {place}
+      </span>
+      <span className={cn('sr-only', !compact && '@min-[17rem]/card:hidden')}>{order}</span>
+    </span>
   );
 }
 
@@ -241,7 +439,6 @@ function RecheckMark({ member }: { member: GroupMemberView }) {
 
 /** Matching options while groups are formed, in a floating panel (the header stays one line). */
 function GroupOptions({
-  className,
   view,
   offline,
   onGroupSize,
@@ -251,7 +448,6 @@ function GroupOptions({
   onToggleChat,
   chatBusy,
 }: {
-  className?: string;
   view: TeacherView;
   offline: boolean;
   onGroupSize: (size: number | null) => void;
@@ -272,11 +468,10 @@ function GroupOptions({
           type="button"
           {...props}
           className={cn(
-            'inline-flex h-9 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink',
-            className,
+            'ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink',
           )}
         >
-          <Glyph name="people" className="size-4.5 text-unsure" />
+          <Glyph name="people" className="size-4.5 text-muted" />
           <span className="max-sm:sr-only">{o.title}</span>
           <span className="hidden font-bold text-muted 2xl:inline">
             {o.summary(hostCopy.groupSize.short(view.groupSize), view.chatEnabled)}

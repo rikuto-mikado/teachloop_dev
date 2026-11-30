@@ -13,11 +13,13 @@ const SEG: Record<BarSegment['key'], string> = {
   none: 'bg-none text-white',
 };
 
+/** Calm columns: the face in the title carries the colour; the bar above holds the data. */
 const BOX = {
-  ok: 'bg-ok-soft/60 ring-ok/30',
-  unsure: 'bg-unsure-soft/60 ring-unsure/30',
-  help: 'bg-help-soft/60 ring-help/30',
-  none: 'bg-surface-2 ring-line',
+  ok: 'bg-surface ring-line',
+  unsure: 'bg-surface ring-line',
+  help: 'bg-surface ring-line',
+  // Still thinking: the people the teacher may want to nudge, on a slightly sunk tone.
+  none: 'bg-surface-2/80 ring-line-strong',
 } as const;
 
 export function LiveStats({ view, className }: { view: TeacherView; className?: string }) {
@@ -54,20 +56,10 @@ export function LiveStats({ view, className }: { view: TeacherView; className?: 
   return (
     // Wide screens: fills the height left under the control bar; each list scrolls inside
     // its own column, so the card keeps one shape however many answers come in.
-    <Card className={cn('flex flex-col p-5 sm:p-6', className)}>
-      <p
-        className="flex flex-wrap items-baseline gap-x-1 text-lg font-bold text-ink-2"
-        aria-live="polite"
-      >
-        {s.answered}
-        <span className="tnum text-5xl font-extrabold text-brand">{answered}</span>
-        {s.joined}
-        <span className="tnum text-2xl font-extrabold text-ink">{view.totalJoined}</span>
-        {s.peopleSuffix}
-      </p>
-
+    <Card className={cn('flex flex-col p-4 sm:p-6', className)}>
+      {/* The count itself is in the class bar right above. */}
       <div
-        className="mt-4 flex h-12 w-full overflow-hidden rounded-md bg-surface-3"
+        className="flex h-12 w-full overflow-hidden rounded-md bg-surface-3"
         role="img"
         aria-label={hostCopy.misc.segmentsAria(segments)}
       >
@@ -110,7 +102,10 @@ export function LiveStats({ view, className }: { view: TeacherView; className?: 
                 {box.names.map((name, i) => (
                   <li
                     key={`${name}-${i}`}
-                    className="animate-fade-up rounded-full bg-surface px-3 py-1 text-sm font-bold text-ink shadow-soft ring-1 ring-line"
+                    className={cn(
+                      'animate-fade-up rounded-full px-3 py-1 text-sm font-bold text-ink ring-1',
+                      box.key === 'none' ? 'bg-surface ring-line-strong' : 'bg-surface-2 ring-line',
+                    )}
                   >
                     <PrivateName>{name}</PrivateName>
                   </li>

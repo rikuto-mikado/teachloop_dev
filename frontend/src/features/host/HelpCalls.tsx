@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
+import { useLayoutEffect, useState } from 'react';
 import { GroupMarkBadge } from '@/components/group/GroupMarkBadge';
 import { Glyph } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
@@ -20,12 +21,23 @@ type CallActions = {
   onJump: (groupNo: number) => void;
 };
 
+/** Height of a waiting row (matches `CallRow`: 6 + 4 + 36 + 4 + 6 px) and the gap. */
+const ROW = 56;
+const GAP = 8;
+
 /**
- * 先生をよぶ as a queue, in the sidebar while groups are teaching. Only the group to visit
- * next is shown (the teacher acts on one call at a time, and the card never scrolls); the
- * rest wait behind a 「+N」 pill that opens the full order. Group marks only (no names), so
- * it is safe on the projector. The card keeps its place even when empty, so nothing jumps
- * when the first call comes.
+ * 先生をよぶ as a queue, while groups are teaching. The next group is the hero (つぎはここ);
+ * the ones after it are listed as rows in calling order, each with its place, how long it
+ * has waited and 対応した. Nothing is hidden that fits, and nothing ever moves the page:
+ *
+ * The card's height comes from its parent (wide: the sidebar's free height; phones: one
+ * fixed height under the class bar), never from the queue. The rows fill what is left under
+ * the hero (measured); only when the queue is longer does the last slot turn into
+ * 「ほかに N グループ」, which opens the rest in a floating list. It never scrolls, never
+ * grows, and is there even when empty, so the first call doesn't push anything.
+ *
+ * Group marks only (no names), so it is safe on the projector. The card keeps its place even
+ * when empty, so nothing jumps when the first call comes.
  */
 export function HelpCalls({
   calls,
@@ -38,17 +50,23 @@ export function HelpCalls({
   const c = hostCopy.helpCalls;
   const active = calls.length > 0;
   const [next, ...waiting] = calls;
+  const [listRef, slots] = useRowCapacity();
+  const fits = waiting.length <= slots;
+  const shown = fits ? waiting : waiting.slice(0, Math.max(0, slots - 1));
+  const hidden = fits ? [] : waiting.slice(shown.length);
   return (
     <Card
       variant="glass"
       className={cn(
         '@container/calls flex min-h-0 min-w-0 flex-col p-3.5 transition-colors duration-(--duration-slow) print:hidden lg:short:p-3',
-        active && 'bg-help-soft ring-2 ring-help/55',
+        // Active: an orange edge only. The hero row carries the colour, so a tall sidebar
+        // card never turns into a big orange block.
+        active && 'ring-2 ring-help/45',
         className,
       )}
       aria-labelledby="help-calls-title"
     >
-      <div className="flex items-center gap-2.5 px-0.5">
+      <div className="flex shrink-0 items-center gap-2.5 px-0.5">
         <span
           className={cn(
             'grid size-9 shrink-0 place-items-center rounded-full',
@@ -91,31 +109,58 @@ export function HelpCalls({
       </div>
 
       {next ? (
-        // Only the next call is shown; the rest wait behind the 「+N」 pill right under it.
-        <div className="pt-4 lg:short:pt-3">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <m.div
-              key={next.groupNo}
-              initial={{ opacity: 0, y: 10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 24, scale: 0.97 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="relative"
-            >
-              <span className="absolute -top-2.5 left-2.5 z-10 rounded-full bg-help px-2 py-px text-[11px] font-extrabold text-white shadow-soft dark:text-canvas">
-                {c.nextTag}
-              </span>
-              <CallRow group={next} place={1} hero {...actions} />
-            </m.div>
-          </AnimatePresence>
+        <>
+          <div className="shrink-0 pt-4 lg:short:pt-3">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <m.div
+                key={next.groupNo}
+                initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 24, scale: 0.97 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="relative"
+              >
+                <span className="absolute -top-2.5 left-2.5 z-10 rounded-full bg-help px-2 py-px text-[11px] font-extrabold text-white shadow-soft dark:text-canvas">
+                  {c.nextTag}
+                </span>
+                <CallRow group={next} place={1} hero {...actions} />
+              </m.div>
+            </AnimatePresence>
+          </div>
           {waiting.length > 0 ? (
-            <div className="mt-2 flex justify-end lg:short:mt-1.5">
-              <MoreCalls waiting={waiting} {...actions} />
-            </div>
+            <p className="mt-3 shrink-0 px-1 text-xs font-extrabold text-muted lg:short:mt-2">
+              {c.nextUp}
+            </p>
           ) : null}
-        </div>
+          {/* This frame takes the height left under the hero; its size decides the rows. */}
+          <div ref={listRef} className="mt-1.5 min-h-0 flex-1 overflow-hidden">
+            {/* popLayout: a leaving row steps out of the flow at once, so two rows never
+                share a slot (and get cut by the frame) while one is replaced. */}
+            <ol className="relative flex flex-col gap-2">
+              <AnimatePresence initial={false} mode="popLayout">
+                {shown.map((group, i) => (
+                  <m.li
+                    key={group.groupNo}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <CallRow group={group} place={i + 2} {...actions} />
+                  </m.li>
+                ))}
+                {hidden.length > 0 ? (
+                  <m.li key="more" layout transition={{ duration: 0.2 }}>
+                    <MoreCalls hidden={hidden} firstPlace={shown.length + 2} {...actions} />
+                  </m.li>
+                ) : null}
+              </AnimatePresence>
+            </ol>
+          </div>
+        </>
       ) : (
-        <div className="hidden min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-3 py-4 text-center lg:flex">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-3 py-4 text-center">
           <Glyph name="bell" className="size-8 text-line-strong" />
           <p className="text-sm font-extrabold text-muted">{c.empty}</p>
           <p className="max-w-56 text-xs leading-relaxed text-faint">{c.emptySub}</p>
@@ -125,8 +170,32 @@ export function HelpCalls({
   );
 }
 
-/** 「+N」: the calls after the next one, in a floating list (never pushes the sidebar). */
-function MoreCalls({ waiting, ...actions }: CallActions & { waiting: GroupView[] }) {
+/** How many waiting rows fit in the measured frame (at least one), kept up to date. */
+function useRowCapacity() {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [capacity, setCapacity] = useState(1);
+  useLayoutEffect(() => {
+    if (!node) return;
+    const measure = () =>
+      setCapacity(Math.max(1, Math.floor((node.clientHeight + GAP) / (ROW + GAP))));
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [setNode, capacity] as const;
+}
+
+/**
+ * The last slot when the queue is longer than the room: 「ほかに N グループ」 with their marks
+ * stacked, opening the rest (jump / 対応した per group) in a floating list.
+ */
+function MoreCalls({
+  hidden,
+  firstPlace,
+  ...actions
+}: CallActions & { hidden: GroupView[]; firstPlace: number }) {
   const c = hostCopy.helpCalls;
   return (
     <Popover
@@ -136,11 +205,31 @@ function MoreCalls({ waiting, ...actions }: CallActions & { waiting: GroupView[]
         <button
           type="button"
           {...props}
-          aria-label={c.moreAria(waiting.length)}
-          className="tnum inline-flex h-8 items-center gap-0.5 rounded-full bg-help pr-2 pl-3 text-white shadow-soft transition-[transform,background-color] duration-(--duration-base) hover:bg-help/90 active:scale-95 dark:text-canvas lg:short:h-7"
+          aria-label={c.queueAria(hidden.map((g) => groupLabel(g)))}
+          className="group flex h-14 w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/70 pr-3 pl-3 text-left ring-1 ring-line transition-colors duration-(--duration-base) ring-inset hover:bg-surface-2 hover:ring-line-strong aria-expanded:bg-surface-2 aria-expanded:ring-line-strong"
         >
-          <span className="text-lg leading-none font-black">+{waiting.length}</span>
-          <ChevronDown className="size-4 opacity-80" aria-hidden="true" />
+          {/* Their marks, the earliest on top, each letter left readable. */}
+          <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+            {hidden.slice(0, 3).map((group, i) => (
+              <span
+                key={group.groupNo}
+                className="relative rounded-[10px] ring-2 ring-surface-2"
+                style={{ zIndex: 3 - i }}
+              >
+                <PeekMark group={group} />
+              </span>
+            ))}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="tnum truncate text-[15px] font-extrabold text-ink">
+              {c.moreRow(hidden.length)}
+            </span>
+            <span className="truncate text-xs font-bold text-muted">{c.moreRowSub}</span>
+          </span>
+          <ChevronDown
+            className="size-4 shrink-0 text-muted transition-transform duration-(--duration-base) group-aria-expanded:rotate-180"
+            aria-hidden="true"
+          />
         </button>
       )}
     >
@@ -152,7 +241,7 @@ function MoreCalls({ waiting, ...actions }: CallActions & { waiting: GroupView[]
           </div>
           <ol className="mt-2.5 flex max-h-[min(60vh,22rem)] flex-col gap-2 overflow-y-auto p-0.5">
             <AnimatePresence initial={false}>
-              {waiting.map((group, i) => (
+              {hidden.map((group, i) => (
                 <m.li
                   key={group.groupNo}
                   layout
@@ -161,7 +250,7 @@ function MoreCalls({ waiting, ...actions }: CallActions & { waiting: GroupView[]
                 >
                   <CallRow
                     group={group}
-                    place={i + 2}
+                    place={firstPlace + i}
                     {...actions}
                     onJump={(groupNo) => {
                       close();
@@ -175,6 +264,16 @@ function MoreCalls({ waiting, ...actions }: CallActions & { waiting: GroupView[]
         </>
       )}
     </Popover>
+  );
+}
+
+/** A group's mark (the class-wide group has none: a people tile instead). */
+function PeekMark({ group }: { group: GroupView }) {
+  if (group.groupType !== 'all_help') return <GroupMarkBadge groupNo={group.groupNo} size="sm" />;
+  return (
+    <span className="grid size-7 place-items-center rounded-[9px] bg-help-soft text-help-ink">
+      <Glyph name="people" className="size-4.5" />
+    </span>
   );
 }
 
@@ -242,7 +341,8 @@ function CallRow({
       </button>
       <Button
         size="sm"
-        variant="ok"
+        // Green only for the call the teacher is at; later ones resolve quietly.
+        variant={hero ? 'ok' : 'secondary'}
         silent
         loading={busyGroup === group.groupNo}
         disabled={offline}
@@ -252,7 +352,7 @@ function CallRow({
       >
         {/* Very narrow phones (320px): the button keeps its check and its name for screen
             readers, so the group label never gets squeezed out. */}
-        <span className={cn(hero && '@max-[19rem]/calls:sr-only')}>{c.resolve}</span>
+        <span className="@max-[19rem]/calls:sr-only">{c.resolve}</span>
       </Button>
     </div>
   );

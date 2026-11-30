@@ -33,6 +33,10 @@ export const hostCopyEn: HostCopy = {
   lock: 'Close entry',
   unlock: 'Reopen entry',
   lockedBadge: 'Entry closed',
+  classMenu: {
+    end: 'End class',
+    reset: 'Reset to the waiting room',
+  },
   lockedToast: 'Entry closed. Students who already joined can still reconnect.',
   unlockedToast: 'Entry reopened.',
   participants: (count: number, max: number) => `${count} / ${max}`,
@@ -61,6 +65,37 @@ export const hostCopyEn: HostCopy = {
       `${answered} / ${joined} answered. Match when everyone is in.`,
     hintMatched: 'When peer teaching is done, move on to the next question.',
     hintEnded: 'Reset when you start your next class.',
+  },
+
+  classBar: {
+    answered: 'Answered',
+    done: 'Done teaching',
+    groupsUnit: 'groups',
+    peopleUnit: '',
+    answeredAria: (answered: number, joined: number) => `Answered ${answered} of ${joined}`,
+    doneAria: (done: number, total: number) => `${done} of ${total} groups done teaching`,
+    recheck: (answered: number, asked: number) => `Check again ${answered} / ${asked}`,
+    next: 'Next question',
+    nextPreview: (title: string) => `Next: ${title}`,
+    readyAll: 'Every group has finished. Move on to the next question.',
+    readyMost: (done: number, total: number) =>
+      `${done} of ${total} groups have finished. Time to move on soon.`,
+    readyTime: "Time's up. You can move on to the next question.",
+    nextTitle: (n: number) => `Next question (Q${n})`,
+    nextDescription: "Starting it switches every student's screen to the new question at once.",
+    startNext: (n: number) => `Start Q${n}`,
+    or: 'or',
+    endInstead: 'End class here and see the summary',
+    answers: 'Answers',
+    answersAria: 'Open the answer breakdown',
+    timerAria: (clock: string) => `Teaching timer: ${clock} left (open controls)`,
+    timerIdleAria: 'Teaching timer (start)',
+    timerUp: "Time's up",
+    timer: 'Timer',
+    doneShort: 'Done',
+    callsShort: 'Calls',
+    callsAria: (n: number) => (n === 0 ? 'No calls' : `${n} calls (go to the list)`),
+    question: (n: number) => `Q${n}`,
   },
 
   confirm: {
@@ -148,6 +183,11 @@ export const hostCopyEn: HostCopy = {
     allHelp: 'Whole class with the teacher',
     done: 'Done',
     roles: { teach: 'Teach', learn: 'Learn', share: 'Check' },
+    count: (groups: number, people: number) => `${groups} groups · ${people} students`,
+    groupWord: 'Group',
+    chatAria: (label: string, n: number) =>
+      n > 0 ? `Open ${label} chat (${n} messages)` : `Open ${label} chat`,
+    details: (label: string) => `Show the members of ${label}`,
   },
 
   summary: {
@@ -324,6 +364,11 @@ export const hostCopyEn: HostCopy = {
       n === 1
         ? '1 more group is waiting (open the list)'
         : `${n} more groups are waiting (open the list)`,
+    nextUp: 'Up next',
+    queueAria: (labels: string[]) =>
+      `More groups waiting, in calling order: ${labels.join(', ')} (open the list)`,
+    moreRow: (n: number) => (n === 1 ? '1 more group' : `${n} more groups`),
+    moreRowSub: 'See them in order',
     cardBadge: 'Calling',
     waited: (ms: number) => (ms < 60_000 ? 'Just now' : `Waiting ${Math.floor(ms / 60_000)} min`),
     documentTitle: '[Calling] ',
@@ -346,6 +391,7 @@ export const hostCopyEn: HostCopy = {
   demo: {
     banner: 'Demo mode',
     bannerShort: '30 simulated students act on their own.',
+    pill: 'Demo',
     fixed: 'Demo question',
     fixedNote: 'Questions are fixed in the demo. Just keep going.',
     finish: 'End class and see the summary',

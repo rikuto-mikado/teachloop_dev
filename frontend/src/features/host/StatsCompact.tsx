@@ -15,15 +15,8 @@ const SEG: Record<BarSegment['key'], string> = {
   none: 'bg-none',
 };
 
-const TILE: Record<BarSegment['key'], string> = {
-  ok: 'bg-ok-soft ring-ok/25 hover:ring-ok/60',
-  unsure: 'bg-unsure-soft ring-unsure/25 hover:ring-unsure/60',
-  help: 'bg-help-soft ring-help/25 hover:ring-help/60',
-  none: 'bg-surface ring-line hover:ring-line-strong',
-};
-
 /**
- * The answers of this question while groups are teaching, compact for the sidebar: the
+ * The answers of this question while groups are teaching, compact for phones: the
  * same counts and bar as the full live stats; each tile opens its names in a floating list
  * (nothing is lost, the layout never moves).
  */
@@ -54,7 +47,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
   ] as const;
 
   return (
-    <Card variant="glass" className={cn('p-3.5 lg:short:p-3', className)}>
+    <Card variant="glass" className={cn('p-3.5', className)}>
       <p className="flex items-baseline gap-x-1 px-0.5 font-bold text-ink-2" aria-live="polite">
         {s.answered}
         <span className="tnum text-3xl leading-none font-extrabold text-brand">{answered}</span>
@@ -63,7 +56,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
         <span className="text-sm">{s.peopleSuffix}</span>
       </p>
       <div
-        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-surface-3 lg:short:mt-2"
+        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-surface-3"
         role="img"
         aria-label={hostCopy.misc.segmentsAria(segments)}
       >
@@ -78,7 +71,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
           />
         ))}
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-1.5 lg:short:mt-2">
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
         {tiles.map((tile) => (
           <Popover
             key={tile.key}
@@ -90,8 +83,8 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
                 type="button"
                 {...props}
                 className={cn(
-                  'flex h-12 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-left ring-1 transition-shadow ring-inset lg:short:h-11',
-                  TILE[tile.key],
+                  // Neutral tiles: the face carries the colour, so the class screen stays calm.
+                  'flex h-12 min-w-0 items-center gap-2 rounded-md bg-surface pr-2 pl-2 text-left ring-1 ring-line transition-shadow ring-inset hover:ring-line-strong',
                 )}
               >
                 {tile.key === 'none' ? (

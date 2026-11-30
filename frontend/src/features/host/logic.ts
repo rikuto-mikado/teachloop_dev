@@ -147,3 +147,15 @@ export function recheckTotals(summary: SessionSummary): RecheckTotals {
   }
   return totals;
 }
+
+/** Why the class looks ready for the next question (the CTA lights up), or null. */
+export type Readiness = 'all' | 'time' | 'most' | null;
+
+/** All groups done; time is up; or at least 80 % of the groups are done. */
+export function nextReadiness(done: number, total: number, timeUp: boolean): Readiness {
+  if (total === 0) return null;
+  if (done >= total) return 'all';
+  if (timeUp) return 'time';
+  if (done / total >= 0.8) return 'most';
+  return null;
+}

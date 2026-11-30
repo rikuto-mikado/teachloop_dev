@@ -16,6 +16,7 @@ import { storage } from '@/lib/storage';
 import type { HostAction, TeacherView } from '@/types/protocol';
 import { startDemoBots } from '../demo/demoBots';
 import { demoPlan } from '../demo/demoScript';
+import { ClassBar } from './ClassBar';
 import { ControlBar } from './ControlBar';
 import { hostCopy } from './copy';
 import { GroupsGrid } from './GroupsGrid';
@@ -34,6 +35,10 @@ import { StatsCompact } from './StatsCompact';
 import { TimerControl } from './TimerControl';
 import { commonCopy } from '@/lib/commonCopy';
 import { useLang } from '@/lib/i18n';
+import { useMediaQuery, WIDE_QUERY } from '@/lib/useMediaQuery';
+
+/** The phone calls card (the class bar's 呼び出し tile scrolls back to it). */
+const CALLS_ID = 'help-calls-phone';
 
 export type BusyKey =
   HostAction['type'] | `remove:${string}` | `chat_delete:${number}` | `help:${number}` | null;
@@ -59,6 +64,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   const [closing, setClosing] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [demo] = useState(() => storage.isDemo(roomCode));
+  const wide = useMediaQuery(WIDE_QUERY);
   const url = inviteUrl(roomCode);
 
   // Demo mode: simulated students run in this tab for as long as the console is open.
@@ -276,11 +282,28 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   }
 
   const offline = connection !== 'open';
+  const inClass = view?.status === 'ANSWERING' || view?.status === 'MATCHED';
+  const timerActions = {
+    onStart: (seconds: number) => void act({ type: 'host.timer_start', seconds }),
+    onExtend: () => void act({ type: 'host.timer_extend', seconds: 60 }),
+    onStop: () => void act({ type: 'host.timer_stop' }, { success: hostCopy.timer.stopped }),
+    onSettings: timerSettings,
+  };
+  const openPlan = () => {
+    if (!demo) setPlanOpen(true);
+  };
+  const jumpToCalls = () => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById(CALLS_ID)
+      ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  };
 
   return (
     <PrivacyContext.Provider value={privacy}>
       <ConnectionBanner state={connection} hasData={view !== null} />
-      <div className="flex min-h-dvh flex-col pb-6">
+      {/* Bottom padding clears the phone action dock in class (--dock-h, 0 elsewhere). */}
+      <div className="flex min-h-dvh flex-col pb-[calc(1.5rem+var(--dock-h))]">
         <HostHeader
           roomCode={roomCode}
           view={view}
@@ -300,10 +323,23 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
             )
           }
           onCloseRoom={() => void closeRoom()}
+          inClass={inClass}
+          demo={demo}
+          onEndDemo={() => void closeRoom()}
+          onEnd={() =>
+            void act({ type: 'host.end' }, { confirm: { ...hostCopy.confirm.end, tone: 'danger' } })
+          }
+          onReset={() =>
+            void act(
+              { type: 'host.reset' },
+              { confirm: { ...hostCopy.confirm.reset, tone: 'danger' } },
+            )
+          }
         />
 
         <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 pt-4 sm:gap-5 sm:pt-5 lg:px-8">
-          {demo ? (
+          {/* In class the banner folds into a 「デモ」 pill in the header. */}
+          {demo && !inClass ? (
             <div className="flex items-center gap-3 rounded-xl bg-brand-soft/80 py-2.5 pr-2.5 pl-3.5 ring-1 ring-brand/20 ring-inset sm:py-3 sm:pr-3 sm:pl-5 print:hidden">
               <Glyph name="sparkle" className="size-5 text-brand sm:size-6" />
               <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-2 sm:text-sm">
@@ -335,9 +371,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                       busy={busy}
                       offline={offline}
                       act={act}
-                      onOpenPlan={() => {
-                        if (!demo) setPlanOpen(true);
-                      }}
+                      onOpenPlan={openPlan}
                       locked={demo}
                     />
                   </div>
@@ -361,103 +395,101 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                     onToggleSound={toggleSound}
                     onToggleRecheck={toggleRecheck}
                     onToggleAvoidRepeat={toggleAvoidRepeat}
-                    onOpenPlan={() => {
-                      if (!demo) setPlanOpen(true);
-                    }}
+                    onOpenPlan={openPlan}
                     planLocked={demo}
                   />
                 </div>
-              ) : view.status === 'MATCHED' ? (
-                // In class: the groups fill the screen (scrolling inside their own frame), the
-                // sidebar holds what the teacher reacts to — calls, the timer, the answers.
-                <div className="grid gap-4 sm:gap-5 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[auto_minmax(0,1fr)]">
-                  {calls.length > 0 ? (
-                    <HelpCalls
-                      // Phones: first thing on screen, and only while someone is calling.
-                      className="lg:hidden"
-                      calls={calls}
-                      serverNow={serverNow}
-                      busyGroup={busyHelpGroup}
-                      offline={offline}
-                      onResolve={resolveHelp}
-                      onJump={jumpToGroup}
-                    />
-                  ) : null}
-                  <div className="min-w-0 lg:col-start-1 lg:row-start-1 print:hidden">
-                    <ControlBar
-                      view={view}
-                      busy={busy}
-                      offline={offline}
-                      act={act}
-                      onOpenPlan={() => {
-                        if (!demo) setPlanOpen(true);
-                      }}
-                      locked={demo}
-                    />
-                  </div>
-                  <aside className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3 lg:short:gap-2.5">
-                    <HelpCalls
-                      // Wide: always in the sidebar (nothing jumps). Phones: see above.
-                      className="max-lg:hidden lg:min-h-28 lg:flex-[1_0_auto]"
-                      calls={calls}
-                      serverNow={serverNow}
-                      busyGroup={busyHelpGroup}
-                      offline={offline}
-                      onResolve={resolveHelp}
-                      onJump={jumpToGroup}
-                    />
-                    <TimerControl
-                      layout="panel"
-                      view={view}
-                      clockOffset={clockOffset}
-                      busy={busy}
-                      offline={offline}
-                      onStart={(seconds) => void act({ type: 'host.timer_start', seconds })}
-                      onExtend={() => void act({ type: 'host.timer_extend', seconds: 60 })}
-                      onStop={() =>
-                        void act({ type: 'host.timer_stop' }, { success: hostCopy.timer.stopped })
-                      }
-                      onSettings={timerSettings}
-                    />
-                    <StatsCompact view={view} className="shrink-0 max-lg:hidden" />
-                  </aside>
-                  {view.groups.length > 0 ? (
-                    <GroupsGrid
-                      className="lg:col-start-1 lg:row-start-2 lg:h-0 lg:min-h-full"
-                      view={view}
-                      onOpenChat={setChatGroupNo}
-                      onToggleChat={toggleChat}
-                      chatBusy={busy === 'host.set_chat'}
-                      offline={offline}
-                      onGroupSize={groupSize}
-                      groupSizeBusy={busy === 'host.set_group_size'}
-                      onToggleAvoidRepeat={toggleAvoidRepeat}
-                      avoidRepeatBusy={busy === 'host.set_avoid_repeat'}
-                      serverNow={serverNow}
-                    />
-                  ) : null}
-                  {/* Phones: the groups come right after calls and the timer; the answers
-                      (looked at less while groups teach) follow them. */}
-                  <StatsCompact view={view} className="lg:hidden" />
+              ) : inClass ? (
+                // In class: one calm bar (question, progress, the next action), then the
+                // class itself. MATCHED: the groups fill the screen (their own scrolling
+                // frame) beside the calls queue and the timer. ANSWERING: the live answers.
+                <div className="flex flex-col gap-4 sm:gap-5 lg:min-h-[30rem] lg:flex-1">
+                  <ClassBar
+                    view={view}
+                    busy={busy}
+                    offline={offline}
+                    act={act}
+                    clockOffset={clockOffset}
+                    callCount={calls.length}
+                    onJumpToCalls={jumpToCalls}
+                    onOpenPlan={openPlan}
+                    locked={demo}
+                    timer={timerActions}
+                  />
+                  {view.status === 'MATCHED' ? (
+                    <div className="grid gap-4 sm:gap-5 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[minmax(0,1fr)]">
+                      {wide ? (
+                        <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3 lg:short:gap-2.5">
+                          <HelpCalls
+                            // Always here: takes the free height (nothing jumps) and lists as
+                            // many calls as it holds. The minimum keeps the next call plus one
+                            // more row visible on short windows.
+                            className="lg:min-h-60 lg:flex-1 lg:basis-0 lg:short:min-h-56"
+                            calls={calls}
+                            serverNow={serverNow}
+                            busyGroup={busyHelpGroup}
+                            offline={offline}
+                            onResolve={resolveHelp}
+                            onJump={jumpToGroup}
+                          />
+                          <TimerControl
+                            layout="panel"
+                            view={view}
+                            clockOffset={clockOffset}
+                            busy={busy}
+                            offline={offline}
+                            {...timerActions}
+                          />
+                        </aside>
+                      ) : (
+                        // Phones: always here, right under the bar, at one fixed height (the
+                        // next call + one more row), so a call never pushes the groups down.
+                        <div id={CALLS_ID} className="scroll-mt-44">
+                          <HelpCalls
+                            className="h-61"
+                            calls={calls}
+                            serverNow={serverNow}
+                            busyGroup={busyHelpGroup}
+                            offline={offline}
+                            onResolve={resolveHelp}
+                            onJump={jumpToGroup}
+                          />
+                        </div>
+                      )}
+                      {view.groups.length > 0 ? (
+                        <GroupsGrid
+                          className="lg:col-start-1 lg:row-start-1 lg:h-0 lg:min-h-full"
+                          view={view}
+                          onOpenChat={setChatGroupNo}
+                          onToggleChat={toggleChat}
+                          chatBusy={busy === 'host.set_chat'}
+                          offline={offline}
+                          onGroupSize={groupSize}
+                          groupSizeBusy={busy === 'host.set_group_size'}
+                          onToggleAvoidRepeat={toggleAvoidRepeat}
+                          avoidRepeatBusy={busy === 'host.set_avoid_repeat'}
+                          serverNow={serverNow}
+                        />
+                      ) : null}
+                      {/* Phones: the answers (looked at less while groups teach) come last.
+                          Wide: one tap away in the class bar. */}
+                      {!wide ? <StatsCompact view={view} /> : null}
+                    </div>
+                  ) : (
+                    <LiveStats view={view} className="lg:min-h-[16rem] lg:flex-1 lg:basis-0" />
+                  )}
                 </div>
               ) : (
-                <>
-                  <div className="print:hidden">
-                    <ControlBar
-                      view={view}
-                      busy={busy}
-                      offline={offline}
-                      act={act}
-                      onOpenPlan={() => {
-                        if (!demo) setPlanOpen(true);
-                      }}
-                      locked={demo}
-                    />
-                  </div>
-                  {view.status === 'ANSWERING' ? (
-                    <LiveStats view={view} className="lg:min-h-[16rem] lg:flex-1 lg:basis-0" />
-                  ) : null}
-                </>
+                <div className="print:hidden">
+                  <ControlBar
+                    view={view}
+                    busy={busy}
+                    offline={offline}
+                    act={act}
+                    onOpenPlan={openPlan}
+                    locked={demo}
+                  />
+                </div>
               )}
               {view.status === 'ENDED' && view.summary ? (
                 <SessionSummary

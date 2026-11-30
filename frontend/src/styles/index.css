@@ -23,6 +23,8 @@
  */
 
 :root {
+  /* Height of the phone action dock in class (set by ClassBar); toasts keep clear of it. */
+  --dock-h: 0px;
   --canvas: #f6f7fb;
   --surface: #ffffff;
   --surface-2: #f1f3f8;
@@ -69,7 +71,7 @@
   /* Frosted glass (panels, chrome, floating layers). Opaque enough that text keeps AA
      contrast on any backdrop; the aurora behind gives it something to frost. */
   --glass-bg: rgb(255 255 255 / 0.66);
-  --glass-bg-strong: rgb(255 255 255 / 0.82);
+  --glass-bg-strong: rgb(255 255 255 / 0.92);
   --glass-sheen: rgb(255 255 255 / 0.7);
   --glass-edge: rgb(255 255 255 / 0.85);
   --glass-line: rgb(16 24 40 / 0.07);
@@ -137,7 +139,7 @@
     --shadow-color: 225 60% 2%;
 
     --glass-bg: rgb(18 26 44 / 0.6);
-    --glass-bg-strong: rgb(18 26 44 / 0.82);
+    --glass-bg-strong: rgb(18 26 44 / 0.92);
     --glass-sheen: rgb(255 255 255 / 0.07);
     --glass-edge: rgb(255 255 255 / 0.1);
     --glass-line: rgb(255 255 255 / 0.06);
@@ -193,7 +195,7 @@
   --shadow-color: 225 60% 2%;
 
   --glass-bg: rgb(18 26 44 / 0.6);
-  --glass-bg-strong: rgb(18 26 44 / 0.82);
+  --glass-bg-strong: rgb(18 26 44 / 0.92);
   --glass-sheen: rgb(255 255 255 / 0.07);
   --glass-edge: rgb(255 255 255 / 0.1);
   --glass-line: rgb(255 255 255 / 0.06);
@@ -491,7 +493,8 @@
       inset 0 0 0 1px var(--glass-line),
       var(--shadow-card);
   }
-  /* Floating layers (popovers, menus, dialogs, sheets): more opaque, deeper shadow. */
+  /* Floating layers (popovers, menus, dialogs, sheets): nearly opaque (they sit over busy
+     content: names and numbers must not show through), deeper shadow. */
   .glass-strong {
     background:
       linear-gradient(165deg, var(--glass-sheen), transparent 38%), var(--glass-bg-strong);

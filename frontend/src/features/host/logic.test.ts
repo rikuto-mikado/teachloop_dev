@@ -7,6 +7,7 @@ import {
   doneCell,
   formatRoomCode,
   groupLabel,
+  nextReadiness,
   openCalls,
   pctOfAnswered,
   recheckProgress,
@@ -168,5 +169,16 @@ describe('先生をよぶ & もう一回チェック helpers', () => {
         group(2),
       ]),
     ).toEqual({ asked: 2, answered: 1 });
+  });
+});
+
+describe('nextReadiness', () => {
+  it('lights the next step only when the class looks ready', () => {
+    expect(nextReadiness(0, 0, false)).toBeNull();
+    expect(nextReadiness(3, 5, false)).toBeNull();
+    expect(nextReadiness(4, 5, false)).toBe('most');
+    expect(nextReadiness(1, 2, false)).toBeNull();
+    expect(nextReadiness(1, 2, true)).toBe('time');
+    expect(nextReadiness(2, 2, true)).toBe('all');
   });
 });
