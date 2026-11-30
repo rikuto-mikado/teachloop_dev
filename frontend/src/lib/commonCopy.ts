@@ -9,7 +9,6 @@ const commonCopyJa = {
   on: 'オン',
   off: 'オフ',
   reconnecting: '再接続中…',
-  backHome: 'トップへもどる',
   logoHome: 'TeachLoop トップへ',
   // \u200B marks where a label may wrap (the step bar uses word-break: keep-all), so a
   // narrow phone shows 「ペアで / 教え合い」, never 「ペアで教え合 / い」.
@@ -69,7 +68,6 @@ const commonCopyEn: typeof commonCopyJa = {
   on: 'On',
   off: 'Off',
   reconnecting: 'Reconnecting…',
-  backHome: 'Back to home',
   logoHome: 'TeachLoop home',
   steps: ['Waiting', 'Pick', 'Wait for all', 'Teach'],
   stepsLabel: 'Progress',

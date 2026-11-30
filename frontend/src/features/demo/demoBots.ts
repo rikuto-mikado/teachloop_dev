@@ -10,6 +10,7 @@ import { replies, scriptFor, timeline, type Line } from './demoScript';
  * as phones do, so the teacher sees exactly what a real class looks like.
  */
 
+/** A 30-student class: skills spread from 0.1 to 0.95, so every kind of answer appears. */
 const BOTS = [
   { name: 'あおい', en: 'Ava', skill: 0.85 },
   { name: 'はると', en: 'Ben', skill: 0.3 },
@@ -19,6 +20,28 @@ const BOTS = [
   { name: 'れん', en: 'Finn', skill: 0.9 },
   { name: 'さくら', en: 'Grace', skill: 0.4 },
   { name: 'いつき', en: 'Henry', skill: 0.6 },
+  { name: 'みお', en: 'Ivy', skill: 0.75 },
+  { name: 'ゆうと', en: 'Jack', skill: 0.25 },
+  { name: 'こはる', en: 'Kate', skill: 0.5 },
+  { name: 'はやと', en: 'Leo', skill: 0.8 },
+  { name: 'めい', en: 'Mia', skill: 0.35 },
+  { name: 'かいと', en: 'Noah', skill: 0.65 },
+  { name: 'りこ', en: 'Olivia', skill: 0.2 },
+  { name: 'ひろと', en: 'Paul', skill: 0.95 },
+  { name: 'ことね', en: 'Quinn', skill: 0.45 },
+  { name: 'たいが', en: 'Ryan', skill: 0.1 },
+  { name: 'あかり', en: 'Sophie', skill: 0.7 },
+  { name: 'りく', en: 'Tom', skill: 0.55 },
+  { name: 'つむぎ', en: 'Uma', skill: 0.3 },
+  { name: 'しょう', en: 'Victor', skill: 0.85 },
+  { name: 'のあ', en: 'Wendy', skill: 0.6 },
+  { name: 'だいち', en: 'Xavier', skill: 0.4 },
+  { name: 'ゆな', en: 'Yuki', skill: 0.75 },
+  { name: 'こうき', en: 'Zach', skill: 0.2 },
+  { name: 'ちひろ', en: 'Amy', skill: 0.65 },
+  { name: 'けんた', en: 'Ethan', skill: 0.5 },
+  { name: 'すず', en: 'Lily', skill: 0.9 },
+  { name: 'みなと', en: 'Max', skill: 0.35 },
 ] as const;
 
 export const DEMO_BOT_COUNT = BOTS.length;
@@ -50,9 +73,12 @@ export function pickRecheck(first: Choice, skill: number, roll: number): Choice 
   return 'ok';
 }
 
-/** Odd-numbered groups ring for the teacher once, so every demo shows 先生をよぶ. */
+/**
+ * Every third group (1, 4, 7, …) rings for the teacher once, so every demo shows 先生をよぶ
+ * and, with ~12 groups in a 30-student class, a short queue behind the +N pill.
+ */
 export function demoGroupCalls(groupNo: number): boolean {
-  return groupNo % 2 === 1;
+  return groupNo % 3 === 1;
 }
 
 const between = (min: number, max: number, random: () => number) =>
@@ -227,7 +253,8 @@ export function startDemoBots(
           bots.push(bot);
           bot.start();
         },
-        600 + index * 650 + random() * 400,
+        // ~8 s for the whole class to walk in: fast enough to start, slow enough to watch.
+        600 + index * 250 + random() * 400,
       ),
     );
   });

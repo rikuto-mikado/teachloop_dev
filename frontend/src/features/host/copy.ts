@@ -336,6 +336,8 @@ const hostCopyJa = {
     empty: '呼び出しはありません',
     emptySub: '生徒が「先生をよぶ」を押すと、よばれた順にここに並びます。',
     order: (n: number) => `${n}番目`,
+    moreTitle: 'このあと回るグループ',
+    moreAria: (n: number) => `ほかに${n}グループが待っています（一覧を開く）`,
     cardBadge: 'よんでいます',
     waited: (ms: number) => (ms < 60_000 ? 'たった今' : `${Math.floor(ms / 60_000)}分待ち`),
     documentTitle: '【よばれています】',
@@ -357,14 +359,14 @@ const hostCopyJa = {
 
   demo: {
     banner: 'デモモード',
-    bannerShort: '架空の生徒が自動で動きます。',
+    bannerShort: '架空の生徒30人が自動で動きます。',
     fixed: 'デモ用の問題',
     fixedNote: 'デモでは問題は固定です。そのまま進めてみましょう。',
     finish: '授業を終了してまとめを見る',
     lastHint: 'デモの問題はここまでです。授業を終了して、まとめを見てみましょう。',
     planLocked: 'デモでは変更できません',
     bannerBody:
-      '架空の生徒が自動で参加・回答・教え合いをします。スマホでQRコードを読み取れば、あなたも生徒として参加できます。',
+      '架空の生徒30人が自動で参加・回答・教え合いをします。スマホでQRコードを読み取れば、あなたも生徒として参加できます。',
     end: 'デモを終了',
     endConfirm: {
       title: 'デモを終了しますか？',

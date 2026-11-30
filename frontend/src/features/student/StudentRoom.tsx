@@ -4,6 +4,7 @@ import { useSoundPreference } from '@/hooks/useSoundPreference';
 import { useLessonSounds } from '@/hooks/useLessonSounds';
 import { Glyph } from '@/components/icons/Glyph';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { Logo, LogoMark } from '@/components/Logo';
 import { Card } from '@/components/ui/Card';
@@ -206,8 +207,14 @@ export function StudentRoom({
       <div className="safe-px safe-pb mx-auto flex w-full max-w-md flex-1 flex-col gap-3 pt-4">
         <div className="flex items-center justify-between gap-2 px-1">
           {/* Narrow phones: the mark alone, so room code + theme + language + sound fit. */}
-          <Logo size="sm" className="max-[399px]:hidden" />
-          <LogoMark className="size-7 min-[400px]:hidden" />
+          <Link
+            to="/"
+            aria-label={commonCopy.logoHome}
+            className="-m-1 rounded-md p-1 transition-transform active:scale-95"
+          >
+            <Logo size="sm" className="max-[399px]:hidden" />
+            <LogoMark className="size-7 min-[400px]:hidden" />
+          </Link>
           <span className="flex items-center gap-1.5">
             <span className="tnum text-xs font-bold whitespace-nowrap text-faint">
               {studentCopy.misc.room(roomCode)}

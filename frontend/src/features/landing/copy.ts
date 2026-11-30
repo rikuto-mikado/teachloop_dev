@@ -38,7 +38,7 @@ const landingCopyJa = {
     },
   },
   demo: 'デモで試してみる',
-  demoSub: '架空の生徒が自動で動くので、1人で流れを体験できます',
+  demoSub: '架空の生徒30人が自動で動くので、1人で流れを体験できます',
   footer: {
     product: '授業中の「わかった」と「教えて」をつなぐ、理解度チェック＆教え合いアプリ。',
     privacy: '部屋は授業のあいだだけ使えます。記録は部屋を閉じるか、12時間たつと自動で消えます。',
@@ -88,7 +88,7 @@ const landingCopyEn: typeof landingCopyJa = {
     },
   },
   demo: 'Try the demo',
-  demoSub: 'Simulated students play along, so you can try the whole flow alone',
+  demoSub: '30 simulated students play along, so you can try the whole flow alone',
   footer: {
     product:
       'An understanding check & peer-teaching app that connects “Got it” and “Help me” in class.',

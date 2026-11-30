@@ -1,4 +1,5 @@
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { Glyph } from '@/components/icons/Glyph';
 import { LogoMark, Wordmark } from '@/components/Logo';
 import { landingCopy } from './copy';
 
@@ -21,9 +22,26 @@ export function LandingFooter() {
     <footer className="glass-bar mt-auto border-t border-line/80">
       <div className="safe-px mx-auto flex w-full max-w-5xl flex-col gap-6 pt-8 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-md">
-          <div className="flex items-center gap-2">
-            <LogoMark className="size-6" />
-            <Wordmark />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="flex items-center gap-2">
+              <LogoMark className="size-6" />
+              <Wordmark />
+            </span>
+            {/* The product's nickname, in the hero's own style (tap mark + highlighter). */}
+            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-ink">
+              <span
+                className="grid size-5 shrink-0 place-items-center rounded-md bg-brand text-white dark:text-canvas"
+                aria-hidden="true"
+              >
+                <Glyph name="tap" className="size-3.5" />
+              </span>
+              <span>
+                <span className="text-brand">{landingCopy.tagAccent}</span>
+                <span className="bg-[linear-gradient(transparent_60%,var(--color-brand-soft)_60%)] px-0.5">
+                  {landingCopy.tagMain}
+                </span>
+              </span>
+            </span>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-muted">{landingCopy.footer.product}</p>
           <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-faint">

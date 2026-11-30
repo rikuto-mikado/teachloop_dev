@@ -106,7 +106,11 @@ export function JoinPage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="safe-px mx-auto flex w-full max-w-md items-center justify-between pt-5">
-        <Link to="/" className="rounded-md" aria-label={commonCopy.backHome}>
+        <Link
+          to="/"
+          className="rounded-md transition-transform active:scale-95"
+          aria-label={commonCopy.logoHome}
+        >
           <Logo />
         </Link>
         <span className="flex items-center gap-2">

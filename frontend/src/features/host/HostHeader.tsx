@@ -74,7 +74,11 @@ export function HostHeader({
     <header className="glass-bar sticky top-0 z-20 border-b border-line/70 print:hidden">
       <div className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 py-2.5 sm:gap-3 sm:py-3 lg:gap-2 lg:px-8 lg:py-2">
         <div className="flex items-center gap-x-3 gap-y-3 sm:flex-wrap sm:gap-x-4">
-          <Link to="/" className="rounded-sm" aria-label={commonCopy.logoHome}>
+          <Link
+            to="/"
+            className="shrink-0 rounded-sm transition-transform active:scale-95"
+            aria-label={commonCopy.logoHome}
+          >
             <LogoMark className="size-9" />
           </Link>
 
@@ -144,7 +148,8 @@ export function HostHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
+        {/* 320px phones: the five icon buttons slim down a little so the status reads in full. */}
+        <div className="flex items-center gap-1.5 max-[359px]:gap-1 sm:flex-wrap sm:gap-2 max-[359px]:[&>button]:w-8">
           <span className="flex min-w-0 items-center gap-1.5 sm:hidden">
             <StatusPills view={view} locked={locked} compact />
           </span>
@@ -264,22 +269,25 @@ function StatusPills({
       {view ? (
         <span
           className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 rounded-full font-bold whitespace-nowrap',
-            compact ? 'py-1 pr-2.5 pl-2 text-xs' : 'py-1.5 pr-3 pl-2.5 text-sm',
+            'inline-flex items-center gap-1.5 rounded-full font-bold whitespace-nowrap',
+            // Phones: the pill gives way to the action buttons (never slides under them).
+            compact ? 'min-w-0 py-1 pr-2.5 pl-2 text-xs' : 'shrink-0 py-1.5 pr-3 pl-2.5 text-sm',
             PILL[view.status],
           )}
+          title={compact ? statusLabel[view.status] : undefined}
         >
-          <Glyph name={statusGlyph[view.status]} className={compact ? 'size-3.5' : 'size-4'} />
-          {compact ? statusShort[view.status] : statusLabel[view.status]}
+          <Glyph
+            name={statusGlyph[view.status]}
+            className={cn('shrink-0', compact ? 'size-3.5' : 'size-4')}
+          />
+          <span className="min-w-0 truncate">
+            {compact ? statusShort[view.status] : statusLabel[view.status]}
+          </span>
         </span>
       ) : null}
-      {locked ? (
-        <span
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1 rounded-full bg-help-soft font-bold whitespace-nowrap text-help-ink',
-            compact ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm',
-          )}
-        >
+      {/* Phones show no badge: the lock button beside it turns dark when entry is closed. */}
+      {locked && !compact ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-help-soft px-3 py-1.5 text-sm font-bold whitespace-nowrap text-help-ink">
           <Lock className="size-3.5" aria-hidden="true" />
           {hostCopy.lockedBadge}
         </span>

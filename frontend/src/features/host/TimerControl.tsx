@@ -62,7 +62,7 @@ export function TimerControl({
       <Card
         variant="glass"
         className={cn(
-          'p-3.5 transition-colors duration-(--duration-slow)',
+          'p-3.5 transition-colors duration-(--duration-slow) lg:short:p-3',
           countdown?.expired
             ? 'bg-help-soft ring-2 ring-help'
             : warn
@@ -160,7 +160,7 @@ export function TimerControl({
           </>
         ) : (
           <>
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex items-center gap-2 lg:short:mt-2">
               <Button
                 variant="secondary"
                 className="min-w-0 flex-1"
@@ -180,7 +180,7 @@ export function TimerControl({
                 options={t.presets.map((p) => ({ value: String(p), label: formatDuration(p) }))}
               />
             </div>
-            <label className="mt-2.5 flex cursor-pointer items-center gap-2 px-0.5 text-[13px] font-bold text-ink-2">
+            <label className="mt-2.5 flex cursor-pointer items-center gap-2 px-0.5 text-[13px] font-bold text-ink-2 lg:short:mt-2">
               <input
                 type="checkbox"
                 className="size-4 accent-(--brand)"

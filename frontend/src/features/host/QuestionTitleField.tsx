@@ -69,17 +69,19 @@ export function QuestionTitleField({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col @3xl:max-w-xl">
-      <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+      {/* When the label and the plan button can't share a line (320px phones, long English
+          labels), the button wraps to the next line instead of covering the 必須 badge. */}
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-0.5">
         <label
           htmlFor={id}
-          className="flex min-w-0 items-center gap-2 text-sm font-extrabold whitespace-nowrap text-ink-2"
+          className="flex items-center gap-2 text-sm font-extrabold whitespace-nowrap text-ink-2"
         >
           {label}
           <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] leading-none font-extrabold text-danger-ink">
             {c.required}
           </span>
         </label>
-        <span className="flex shrink-0 items-center gap-3">
+        <span className="ml-auto flex shrink-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenPlan}

@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Short class windows (1366×657, 1280×720): the in-class sidebar tightens to stay one screen. */
+@custom-variant short (@media (max-height: 720px));
+
 /* `dark:` follows the chosen theme: an explicit data-theme wins, else the device setting. */
 @custom-variant dark {
   &:where([data-theme='dark'], [data-theme='dark'] *) {

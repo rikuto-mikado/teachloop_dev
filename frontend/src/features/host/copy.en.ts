@@ -6,8 +6,8 @@ import { ordinalSuffix } from '@/lib/commonCopy';
 export const statusShortEn: Record<Status, string> = {
   WAITING: 'Waiting',
   ANSWERING: 'Answering',
-  MATCHED: 'Peer teaching',
-  ENDED: 'Class ended',
+  MATCHED: 'Teaching',
+  ENDED: 'Ended',
 };
 
 export const statusLabelEn: Record<Status, string> = {
@@ -319,6 +319,11 @@ export const hostCopyEn: HostCopy = {
     empty: 'No calls',
     emptySub: 'When students press “Call the teacher”, they line up here in order.',
     order: (n: number) => `#${n}`,
+    moreTitle: 'Up next',
+    moreAria: (n: number) =>
+      n === 1
+        ? '1 more group is waiting (open the list)'
+        : `${n} more groups are waiting (open the list)`,
     cardBadge: 'Calling',
     waited: (ms: number) => (ms < 60_000 ? 'Just now' : `Waiting ${Math.floor(ms / 60_000)} min`),
     documentTitle: '[Calling] ',
@@ -340,14 +345,14 @@ export const hostCopyEn: HostCopy = {
 
   demo: {
     banner: 'Demo mode',
-    bannerShort: 'Simulated students act on their own.',
+    bannerShort: '30 simulated students act on their own.',
     fixed: 'Demo question',
     fixedNote: 'Questions are fixed in the demo. Just keep going.',
     finish: 'End class and see the summary',
     lastHint: 'That was the last demo question. End the class to see the summary.',
     planLocked: 'Can’t be changed in the demo',
     bannerBody:
-      'Simulated students join, answer and teach each other automatically. Scan the QR code with your phone to join as a student yourself.',
+      '30 simulated students join, answer and teach each other automatically. Scan the QR code with your phone to join as a student yourself.',
     end: 'End demo',
     endConfirm: {
       title: 'End the demo?',

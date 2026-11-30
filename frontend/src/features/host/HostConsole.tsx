@@ -395,10 +395,10 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                       locked={demo}
                     />
                   </div>
-                  <aside className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3">
+                  <aside className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3 lg:short:gap-2.5">
                     <HelpCalls
                       // Wide: always in the sidebar (nothing jumps). Phones: see above.
-                      className="max-lg:hidden lg:min-h-28 lg:flex-1"
+                      className="max-lg:hidden lg:min-h-28 lg:flex-[1_0_auto]"
                       calls={calls}
                       serverNow={serverNow}
                       busyGroup={busyHelpGroup}

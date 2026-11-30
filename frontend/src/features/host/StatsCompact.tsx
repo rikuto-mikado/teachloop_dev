@@ -54,7 +54,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
   ] as const;
 
   return (
-    <Card variant="glass" className={cn('p-3.5', className)}>
+    <Card variant="glass" className={cn('p-3.5 lg:short:p-3', className)}>
       <p className="flex items-baseline gap-x-1 px-0.5 font-bold text-ink-2" aria-live="polite">
         {s.answered}
         <span className="tnum text-3xl leading-none font-extrabold text-brand">{answered}</span>
@@ -63,7 +63,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
         <span className="text-sm">{s.peopleSuffix}</span>
       </p>
       <div
-        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-surface-3"
+        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-surface-3 lg:short:mt-2"
         role="img"
         aria-label={hostCopy.misc.segmentsAria(segments)}
       >
@@ -78,7 +78,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
           />
         ))}
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5 lg:short:mt-2">
         {tiles.map((tile) => (
           <Popover
             key={tile.key}
@@ -90,7 +90,7 @@ export function StatsCompact({ view, className }: { view: TeacherView; className
                 type="button"
                 {...props}
                 className={cn(
-                  'flex h-12 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-left ring-1 transition-shadow ring-inset',
+                  'flex h-12 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-left ring-1 transition-shadow ring-inset lg:short:h-11',
                   TILE[tile.key],
                 )}
               >

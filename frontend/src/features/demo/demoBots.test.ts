@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { demoStudentId, pickChoice, pickRecheck } from './demoBots';
+import { DEMO_BOT_COUNT, demoGroupCalls, demoStudentId, pickChoice, pickRecheck } from './demoBots';
 
 describe('demo bots', () => {
+  it('fill a 30-student class, with a few (not all) groups calling the teacher', () => {
+    expect(DEMO_BOT_COUNT).toBe(30);
+    const calls = Array.from({ length: 12 }, (_, i) => i + 1).filter(demoGroupCalls);
+    expect(calls).toEqual([1, 4, 7, 10]);
+  });
+
   it('use student ids the server accepts', () => {
     expect(demoStudentId('k3j9x0a1b2c3', 7)).toMatch(/^[A-Za-z0-9_-]{4,64}$/);
   });

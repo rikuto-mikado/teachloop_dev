@@ -22,7 +22,11 @@ export function MessageScreen({
 }) {
   return (
     <main className="safe-px flex min-h-dvh flex-col items-center py-6">
-      <Link to="/" className="rounded-md" aria-label={commonCopy.backHome}>
+      <Link
+        to="/"
+        className="rounded-md transition-transform active:scale-95"
+        aria-label={commonCopy.logoHome}
+      >
         <Logo />
       </Link>
       <div className="flex w-full flex-1 items-center justify-center py-8">
