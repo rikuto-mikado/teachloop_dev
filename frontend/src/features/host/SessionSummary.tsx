@@ -151,7 +151,10 @@ export function SessionSummary({
         </p>
       ) : null}
 
-      <div className="mt-5 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
+      {/* `relative` on both table frames: an absolutely positioned descendant (the sr-only
+          label in RecheckAfter) otherwise takes the page as its containing block, escapes the
+          sideways scroll, and widens the whole page on phones (a blank area to the right). */}
+      <div className="relative mt-5 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
         <table
           className={cn(
             'w-full border-collapse text-[15px] print:min-w-0',
@@ -249,7 +252,7 @@ export function SessionSummary({
               height cap here nested a second vertical scroll, and WebKit's max-height +
               overflow + sticky-table bug grew the document by the unclipped table height
               (a blank gap below the card). Only the name column sticks, for sideways scroll. */}
-          <div className="mt-3 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
+          <div className="relative mt-3 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
             <table className="w-full border-collapse text-sm">
               <thead className="bg-surface-2">
                 <tr className="text-left text-muted">
@@ -373,7 +376,8 @@ function RecheckAfter({ value }: { value: Choice | null }) {
       </span>
       <span
         className={cn(
-          'inline-flex items-center gap-1 rounded-full py-1 pr-2.5 pl-1.5 text-xs font-extrabold ring-1 ring-current/20 ring-inset',
+          // relative: anchors the sr-only label to the pill itself.
+          'relative inline-flex items-center gap-1 rounded-full py-1 pr-2.5 pl-1.5 text-xs font-extrabold ring-1 ring-current/20 ring-inset',
           CHOICE_CELL[value],
         )}
       >

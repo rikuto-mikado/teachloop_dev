@@ -105,3 +105,36 @@ describe('SessionSummary student names', () => {
     expect(csv).toContain('"そら","教えて"');
   });
 });
+
+describe('SessionSummary on a narrow phone', () => {
+  it('keeps every out-of-flow label inside its scrolling table, never on the page', () => {
+    // A recheck answer renders an sr-only label (position: absolute). Without a positioned
+    // ancestor inside the sideways-scrolling frame it is placed against the page instead,
+    // at the x of the off-screen columns, and the whole page scrolls into blank space.
+    const summary: Summary = {
+      ...SUMMARY,
+      rounds: [SUMMARY.rounds[0]!, { ...SUMMARY.rounds[0]!, round: 2, title: '二次関数' }].map(
+        (r) => ({ ...r, rechecked: 1, couldImprove: 1, improved: 1 }),
+      ),
+      roundCount: 2,
+      students: [
+        { name: 'はな', choices: ['ok', 'help'], rechecks: [null, 'ok'] },
+        { name: 'そら', choices: ['help', 'unsure'], rechecks: ['ok', 'ok'] },
+      ],
+    };
+    const { container } = render(
+      <FeedbackProvider>
+        <SessionSummary summary={summary} roomCode="048213" recheckEnabled />
+      </FeedbackProvider>,
+    );
+    const outOfFlow = container.querySelectorAll('.overflow-x-auto :is(.sr-only, .absolute)');
+    expect(outOfFlow.length).toBeGreaterThanOrEqual(3);
+    for (const el of outOfFlow) {
+      const frame = el.closest('.overflow-x-auto');
+      const anchor = el.parentElement?.closest('.relative, .sticky');
+      expect(frame).not.toBeNull();
+      // The nearest positioned ancestor is the frame itself or inside it.
+      expect(anchor && frame?.contains(anchor)).toBe(true);
+    }
+  });
+});
