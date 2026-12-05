@@ -8,3 +8,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The build's day in Japan, `YYYY.MM.DD` (injected by vite.config.ts). */
+declare const __BUILD_DATE__: string;

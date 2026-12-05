@@ -11,12 +11,283 @@
     <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <script>
-      // Apply a saved light/dark choice before first paint (lib/theme.ts keeps it in sync).
-      try {
-        var t = localStorage.getItem('teachloop.theme');
-        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-      } catch (e) {}
+      // Before first paint (and before any stylesheet, which would hold an inline script
+      // back): the saved light/dark choice (lib/theme.ts keeps it in sync) and the language
+      // (as lib/i18n.ts picks it).
+      (function () {
+        var root = document.documentElement;
+        var t = null;
+        var lang = null;
+        try {
+          t = localStorage.getItem('teachloop.theme');
+          lang = localStorage.getItem('teachloop.lang');
+        } catch (e) {}
+        if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t);
+        if (lang !== 'ja' && lang !== 'en') {
+          var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          lang = !first || first.toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en';
+        }
+        root.lang = lang;
+      })();
     </script>
+    <style>
+      /*
+       * The brand loader. Lives here (not in the app's CSS) so it paints before any JS or
+       * stylesheet arrives; components/PageSpinner.tsx renders the same markup with these
+       * classes for route loads.
+       *
+       * The Meeting Loop: LogoMark's two arcs and dots, freed from the tile. 教える and 教わる
+       * rest apart, glide together into the loop, hold still for a beat (間), then part
+       * while the loop turns half a turn — so the two swap places and meet again. The joined
+       * pose is the logo itself, which is symmetric under that half turn: the cycle never
+       * jumps. One cycle = two meetings (4 s); transform / opacity only.
+       */
+      :root {
+        --tl-canvas: #f6f7fb;
+        --tl-ink: #141a2b;
+        --tl-muted: #5d6779;
+        --tl-indigo: #4f46e5;
+        --tl-mint: #10b981;
+        --tl-glow: rgba(99, 102, 241, 0.13);
+        --tl-glow-2: rgba(16, 185, 129, 0.06);
+        background: var(--tl-canvas);
+      }
+      :root[data-theme='dark'] {
+        --tl-canvas: #0b1020;
+        --tl-ink: #e8ebf5;
+        --tl-muted: #9aa5ba;
+        --tl-indigo: #818cf8;
+        --tl-mint: #a5f3c4;
+        --tl-glow: rgba(99, 102, 241, 0.2);
+        --tl-glow-2: rgba(52, 211, 153, 0.07);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --tl-canvas: #0b1020;
+          --tl-ink: #e8ebf5;
+          --tl-muted: #9aa5ba;
+          --tl-indigo: #818cf8;
+          --tl-mint: #a5f3c4;
+          --tl-glow: rgba(99, 102, 241, 0.2);
+          --tl-glow-2: rgba(52, 211, 153, 0.07);
+        }
+      }
+      .tl-loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-bottom: 4vh;
+        background: radial-gradient(
+          circle 320px at 50% 46%,
+          var(--tl-glow),
+          var(--tl-glow-2) 55%,
+          transparent
+        );
+      }
+      /* The first-paint copy covers the app until it lets go (lib/boot.ts). */
+      #tl-boot {
+        z-index: 100;
+        background-color: var(--tl-canvas);
+      }
+      .tl-loader--delayed {
+        animation: tl-fade 240ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+      }
+      /* The splash lets go: the overlay lifts and dissolves while the stack recedes. */
+      .tl-loader--exit {
+        pointer-events: none;
+        animation: tl-out 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .tl-loader--exit .tl-loader__stack {
+        animation: tl-recede 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .tl-loader__stack {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+      }
+      /* LogoMark's 64-unit grid, cropped to the loop's reach around its centre (32, 32):
+         room for the parted halves, and the pivot stays put. */
+      .tl-loader__mark {
+        display: block;
+        width: 76px;
+        height: 76px;
+      }
+      .tl-loop {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      /* The turn pivots on the loop's centre (32, 32). The figure is point-symmetric about
+         it at every moment (the halves always move mirror-wise), so its own box's centre is
+         exactly that point in every engine — unlike view-box, whose origin under a cropped
+         viewBox differs between browsers. The halves only translate. */
+      .tl-loop__turn {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .tl-loop__turn {
+        animation: tl-turn 4s infinite;
+      }
+      .tl-loop__half {
+        animation: tl-meet-a 2s infinite;
+      }
+      .tl-loop__half--b {
+        animation-name: tl-meet-b;
+      }
+      .tl-loop__arc {
+        fill: none;
+        stroke-width: 6;
+        stroke-linecap: round;
+      }
+      .tl-loop__half--a {
+        --tl-color: var(--tl-indigo);
+      }
+      .tl-loop__half--b {
+        --tl-color: var(--tl-mint);
+      }
+      .tl-loop__arc {
+        stroke: var(--tl-color);
+      }
+      .tl-loop__dot {
+        fill: var(--tl-color);
+        filter: drop-shadow(0 0 1.25px color-mix(in srgb, var(--tl-color) 60%, transparent));
+      }
+      /* Each half rests apart along the diagonal it sits on (0–20 %), glides in (20–50 %),
+         holds the loop (50–70 %) and parts again (70–100 %). */
+      @keyframes tl-meet-a {
+        0%,
+        20% {
+          transform: translate(-3.5px, -3.5px);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        50%,
+        70% {
+          transform: translate(0, 0);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        100% {
+          transform: translate(-3.5px, -3.5px);
+        }
+      }
+      @keyframes tl-meet-b {
+        0%,
+        20% {
+          transform: translate(3.5px, 3.5px);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        50%,
+        70% {
+          transform: translate(0, 0);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        100% {
+          transform: translate(3.5px, 3.5px);
+        }
+      }
+      /* The half turn rides along with each parting (35–50 %, 85–100 % of two meetings). */
+      @keyframes tl-turn {
+        0%,
+        35% {
+          transform: rotate(0deg);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        50%,
+        85% {
+          transform: rotate(180deg);
+          animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      /* The brand signature: the wordmark and a quiet, wide-tracked eyebrow. */
+      .tl-loader__caption {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        font-family: Inter, 'Noto Sans JP', system-ui, sans-serif;
+        white-space: nowrap;
+      }
+      .tl-loader__wordmark {
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.025em;
+        color: var(--tl-ink);
+      }
+      .tl-loader__tld {
+        margin-left: 0.06em;
+        font-size: 0.78em;
+        font-weight: 700;
+        letter-spacing: 0;
+        background: linear-gradient(90deg, var(--tl-indigo), var(--tl-mint));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .tl-loader__eyebrow {
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: 0.24em;
+        /* Optical centring: tracking also trails the last letter. */
+        margin-right: -0.24em;
+        text-transform: uppercase;
+        color: var(--tl-muted);
+      }
+      /* Loading words for screen readers only: they never take space. */
+      .tl-loader__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      @keyframes tl-out {
+        to {
+          opacity: 0;
+          transform: translateY(-8px);
+        }
+      }
+      @keyframes tl-recede {
+        to {
+          transform: scale(0.95);
+        }
+      }
+      @keyframes tl-fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes tl-breathe {
+        50% {
+          opacity: 0.72;
+        }
+      }
+      /* The boot screen carries both words; the head script set <html lang>. */
+      :root:not([lang='en']) #tl-boot [lang='en'],
+      :root[lang='en'] #tl-boot [lang='ja'] {
+        display: none;
+      }
+      /* Reduced motion: the loop rests joined, as the logo draws it, and softly breathes. */
+      @media (prefers-reduced-motion: reduce) {
+        .tl-loop__turn,
+        .tl-loop__half,
+        .tl-loader--exit,
+        .tl-loader--exit .tl-loader__stack {
+          animation: none;
+        }
+        .tl-loop {
+          animation: tl-breathe 3.2s ease-in-out infinite;
+        }
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,6 +299,33 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- First paint, before the app's JS: the brand loader. It sits beside #root (not in
+         it), so React never swaps it mid-turn: lib/boot.ts lets it go once the app is up
+         (PageSpinner.test checks PageSpinner renders exactly the same markup). -->
+    <div class="tl-loader" id="tl-boot" role="status" aria-live="polite">
+      <div class="tl-loader__stack">
+        <span class="tl-loader__mark" aria-hidden="true">
+          <svg class="tl-loop" viewBox="12 12 40 40">
+            <g class="tl-loop__turn">
+              <g class="tl-loop__half tl-loop__half--a">
+                <path class="tl-loop__arc" d="M20 34a12 12 0 0 1 20.5-8.5"></path>
+                <circle class="tl-loop__dot" cx="41" cy="22" r="4"></circle>
+              </g>
+              <g class="tl-loop__half tl-loop__half--b">
+                <path class="tl-loop__arc" d="M44 30a12 12 0 0 1-20.5 8.5"></path>
+                <circle class="tl-loop__dot" cx="23" cy="42" r="4"></circle>
+              </g>
+            </g>
+          </svg>
+        </span>
+        <span class="tl-loader__caption" aria-hidden="true">
+          <span class="tl-loader__wordmark">TeachLoop<span class="tl-loader__tld">.com</span></span>
+          <span class="tl-loader__eyebrow">Peer Teaching</span>
+        </span>
+        <span class="tl-loader__label" lang="ja">読み込み中…</span>
+        <span class="tl-loader__label" lang="en">Loading…</span>
+      </div>
+    </div>
     <noscript
       >このアプリを使うには JavaScript を有効にしてください。 / Please enable JavaScript to use this
       app.</noscript
