@@ -27,6 +27,7 @@ export function ChatThread({
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickRef = useRef(true);
+  const lastHeightRef = useRef(0);
   const [showPill, setShowPill] = useState(false);
   const lastId = messages[messages.length - 1]?.id ?? 0;
   const lastMine = messages[messages.length - 1]?.mine ?? false;
@@ -39,12 +40,34 @@ export function ChatThread({
 
   // First paint: start at the newest message.
   useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el) lastHeightRef.current = el.clientHeight;
     scrollToBottom(false);
+  }, []);
+
+  // Keep pinned to the bottom when the container shrinks (e.g. mobile keyboard opens or composer grows).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const pinIfSticking = () => {
+      lastHeightRef.current = el.clientHeight;
+      if (stickRef.current) scrollToBottom(false);
+    };
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(pinIfSticking) : null;
+    observer?.observe(el);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', pinIfSticking);
+    return () => {
+      observer?.disconnect();
+      vv?.removeEventListener('resize', pinIfSticking);
+    };
   }, []);
 
   useEffect(() => {
     if (lastId === 0) return;
     if (stickRef.current || lastMine) {
+      stickRef.current = true;
       scrollToBottom(true);
     } else {
       setShowPill(true);
@@ -54,6 +77,11 @@ export function ChatThread({
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    if (el.clientHeight !== lastHeightRef.current) {
+      lastHeightRef.current = el.clientHeight;
+      if (stickRef.current) scrollToBottom(false);
+      return;
+    }
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
     stickRef.current = near;
     if (near) setShowPill(false);
@@ -81,7 +109,8 @@ export function ChatThread({
                 prev !== undefined &&
                 prev.name === m.name &&
                 prev.mine === m.mine &&
-                prev.fromTeacher === m.fromTeacher;
+                prev.fromTeacher === m.fromTeacher &&
+                prev.fromHelper === m.fromHelper;
               const showName = !m.mine && !sameAuthor;
               return (
                 <li
@@ -99,7 +128,18 @@ export function ChatThread({
                           {chatCopy.teacherName}
                         </span>
                       ) : (
-                        renderName(m.name)
+                        <>
+                          {renderName(m.name)}
+                          {/* A visiting おたすけ隊 helper: not one of the group, say so. */}
+                          {m.fromHelper ? (
+                            <span
+                              className="rounded-full bg-unsure-soft px-1.5 py-px text-[10px] font-extrabold text-unsure-ink ring-1 ring-unsure/30 ring-inset"
+                              title={chatCopy.helperAria}
+                            >
+                              {chatCopy.helperTag}
+                            </span>
+                          ) : null}
+                        </>
                       )}
                     </span>
                   ) : null}
@@ -147,6 +187,7 @@ export function ChatThread({
         <button
           type="button"
           onClick={() => {
+            stickRef.current = true;
             scrollToBottom(true);
             setShowPill(false);
           }}

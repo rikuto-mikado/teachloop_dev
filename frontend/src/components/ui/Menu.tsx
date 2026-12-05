@@ -54,10 +54,13 @@ export function Menu({
   trigger,
   label,
   items,
+  triggerClassName,
 }: {
   trigger: ReactNode;
   label: string;
   items: MenuItem[];
+  /** Sizing to match the trigger's neighbours (default: a 40px square). */
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
@@ -134,8 +137,9 @@ export function Menu({
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'grid size-10 place-items-center rounded-sm text-ink-2 ring-1 ring-line-strong transition-[background-color,color,transform] duration-(--duration-base) ring-inset hover:bg-surface-2 hover:text-ink active:scale-95',
+          'grid size-10 shrink-0 place-items-center rounded-sm text-ink-2 ring-1 ring-line-strong transition-[background-color,color,transform] duration-(--duration-base) ring-inset hover:bg-surface-2 hover:text-ink active:scale-95',
           open && 'bg-surface-2 text-ink',
+          triggerClassName,
         )}
       >
         <span

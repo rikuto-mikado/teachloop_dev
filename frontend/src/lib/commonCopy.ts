@@ -42,9 +42,8 @@ const commonCopyJa = {
   },
   language: {
     label: '言語',
-    switchTo: 'English',
     switchToShort: 'EN',
-    aria: 'Switch to English（英語に切り替える）',
+    aria: 'Switch to English (EN)（英語に切り替える）',
   },
   scanner: {
     deniedTitle: 'カメラを使えませんでした',
@@ -99,9 +98,8 @@ const commonCopyEn: typeof commonCopyJa = {
   },
   language: {
     label: 'Language',
-    switchTo: '日本語',
     switchToShort: 'JA',
-    aria: '日本語に切り替える (Switch to Japanese)',
+    aria: '日本語に切り替える (JA · Switch to Japanese)',
   },
   scanner: {
     deniedTitle: 'Couldn’t use the camera',
@@ -174,6 +172,7 @@ const SERVER_EN: Record<string, string> = {
     'Too many messages. Wait a moment before sending.',
   '選択肢が正しくありません。': 'That choice isn’t valid.',
   '少し待ってからもう一度えらんでね。': 'Wait a moment, then pick again.',
+  '少し待ってからもう一度おしてね。': 'Wait a moment, then tap again.',
   '先生をよぶのは少し待ってからにしてね。': 'Wait a moment before calling the teacher again.',
   'タイマーは教え合いのあいだだけ使えます。': 'The timer is only available during peer teaching.',
   '時間の指定が正しくありません。': 'That time isn’t valid.',
@@ -196,6 +195,17 @@ const SERVER_EN: Record<string, string> = {
   '授業が始まっていません。': 'The class hasn’t started.',
   '今は回答を受け付けていません。': 'Answers aren’t being accepted right now.',
   'チャットできる相手がいません。': 'There’s no one to chat with.',
+  '先生をよぶは今オフになっています。手をあげて先生に知らせてね。':
+    'Calling the teacher is turned off. Raise your hand instead.',
+  'おたすけ隊は今オフになっています。': 'The Helper Squad is turned off right now.',
+  'おたすけ隊は、教え合いのあいだだけ使えます。':
+    'The Helper Squad is only available during peer teaching.',
+  'おたすけ隊には、自分のグループが完了してからなれます。':
+    'You can join the Helper Squad once your own group is done.',
+  'グループはもう完了しているので、おたすけ隊はよべません。':
+    'Your group is already done, so there’s no need for a helper.',
+  'この声かけは、もう終わっています。': 'That request is no longer open.',
+  '今はおたすけに行っていません。': 'You aren’t helping a group right now.',
 };
 
 const SERVER_EN_PATTERNS: readonly [RegExp, (m: RegExpMatchArray) => string][] = [

@@ -1,25 +1,31 @@
 import { cn } from '@/lib/cn';
 
+/**
+ * The mark: a brand tile holding two opposing arcs + dots, a loop of teaching and learning.
+ * (The loader frees the arcs from the tile as the Orbital Loop: PageSpinner.)
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={cn('size-8', className)} aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="var(--brand)" />
-      <path
-        d="M20 34a12 12 0 0 1 20.5-8.5"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M44 30a12 12 0 0 1-20.5 8.5"
-        fill="none"
-        stroke="#a5f3c4"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-      <circle cx="41" cy="22" r="4" fill="#fff" />
-      <circle cx="23" cy="42" r="4" fill="#a5f3c4" />
+      <g>
+        <path
+          d="M20 34a12 12 0 0 1 20.5-8.5"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M44 30a12 12 0 0 1-20.5 8.5"
+          fill="none"
+          stroke="#a5f3c4"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+        <circle cx="41" cy="22" r="4" fill="#fff" />
+        <circle cx="23" cy="42" r="4" fill="#a5f3c4" />
+      </g>
     </svg>
   );
 }

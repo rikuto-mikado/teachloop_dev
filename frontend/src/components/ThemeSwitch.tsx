@@ -23,7 +23,8 @@ export function ThemeSwitch({ className }: { className?: string }) {
           aria-label={t.aria(t.names[theme])}
           title={t.aria(t.names[theme])}
           className={cn(
-            'grid size-9 shrink-0 place-items-center rounded-full bg-surface/80 text-ink-2 shadow-soft ring-1 ring-line backdrop-blur-sm transition-colors ring-inset hover:bg-surface hover:text-ink hover:ring-line-strong',
+            'grid size-9 shrink-0 place-items-center rounded-full bg-surface/80 text-ink-2 shadow-soft ring-1 ring-line backdrop-blur-sm ring-inset',
+            'transition-[background-color,color,box-shadow,transform] duration-(--duration-fast) ease-(--ease-out-soft) hover:bg-surface hover:text-ink hover:ring-line-strong active:scale-95',
             className,
           )}
         >

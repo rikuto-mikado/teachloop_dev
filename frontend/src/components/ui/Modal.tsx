@@ -4,6 +4,9 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
 import { commonCopy } from '@/lib/commonCopy';
+import { PHONE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
+import { useVisualViewport } from '@/lib/useVisualViewport';
+import { OPEN_SELECT, SELECT_PORTAL } from './selectPortal';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -16,6 +19,8 @@ export interface ModalProps {
   children?: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'full';
+  /** Full-bleed sheet on phones (< sm) synced to `window.visualViewport` for software keyboards. */
+  mobileFullScreen?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   hideTitle?: boolean;
   dismissible?: boolean;
@@ -59,6 +64,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  mobileFullScreen = false,
   initialFocus,
   hideTitle,
   dismissible = true,
@@ -75,6 +81,8 @@ export function Modal({
     onCloseRef.current = onClose;
   });
   useScrollLock(open);
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const viewport = useVisualViewport(open && mobileFullScreen && isPhone);
 
   useEffect(() => {
     if (!open) return;
@@ -88,6 +96,13 @@ export function Modal({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTop()) return;
+      // An open picker (its trigger or its portal) closes itself on this Esc, not the dialog.
+      if (
+        event.key === 'Escape' &&
+        event.target instanceof Element &&
+        event.target.closest(`${OPEN_SELECT}, ${SELECT_PORTAL}`)
+      )
+        return;
       if (event.key === 'Escape' && dismissible) {
         event.stopPropagation();
         onCloseRef.current();
@@ -125,8 +140,17 @@ export function Modal({
         <m.div
           className={cn(
             'fixed inset-0 z-50 flex items-end justify-center sm:items-center',
-            size === 'full' ? 'p-0' : 'p-3 sm:p-6',
+            size === 'full' ? 'p-0' : mobileFullScreen ? 'p-0 sm:p-6' : 'p-3 sm:p-6',
           )}
+          style={
+            viewport
+              ? {
+                  top: `${viewport.offsetTop}px`,
+                  height: `${viewport.height}px`,
+                  bottom: 'auto',
+                }
+              : undefined
+          }
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -147,6 +171,8 @@ export function Modal({
             className={cn(
               'glass-strong relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-xl outline-none',
               SIZES[size],
+              mobileFullScreen &&
+                'h-full max-h-full rounded-none sm:h-auto sm:max-h-[calc(100dvh-1.5rem)] sm:rounded-xl',
               className,
             )}
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -154,7 +180,15 @@ export function Modal({
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
           >
-            <div className={cn('flex items-start gap-3 px-5 pt-5 sm:px-6', hideTitle && 'sr-only')}>
+            <div
+              className={cn(
+                'flex shrink-0 items-start gap-3',
+                mobileFullScreen
+                  ? 'px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2 sm:px-6 sm:pt-5 sm:pb-0'
+                  : 'px-5 pt-5 sm:px-6',
+                hideTitle && 'sr-only',
+              )}
+            >
               <div className="min-w-0 flex-1">
                 <h2 id={titleId} className="text-lg font-extrabold tracking-tight text-ink">
                   {title}

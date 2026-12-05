@@ -24,3 +24,5 @@ export function useMediaQuery(query: string): boolean {
 export const WIDE_QUERY = '(min-width: 64rem)';
 /** Phones (below Tailwind `sm`): groups become a compact list. */
 export const PHONE_QUERY = '(max-width: 39.99rem)';
+/** Student screens on tablets, Chromebooks and desktops (Tailwind `md`); below is the phone. */
+export const STUDENT_WIDE_QUERY = '(min-width: 48rem)';

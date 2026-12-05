@@ -76,7 +76,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       {...rest}
     >
-      <span className={cn('inline-flex items-center gap-[inherit]', loading && 'invisible')}>
+      {/* min-w-0 + max-w-full let a `truncate` label inside shrink with a constrained button
+          (an inline-flex box otherwise sizes to its content and spills out); icons never squash. */}
+      <span
+        className={cn(
+          'inline-flex max-w-full min-w-0 items-center gap-[inherit] [&>svg]:shrink-0',
+          loading && 'invisible',
+        )}
+      >
         {icon}
         {children}
       </span>

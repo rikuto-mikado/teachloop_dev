@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
+import { SELECT_PORTAL } from './selectPortal';
 
 const GAP = 8;
 const MARGIN = 12;
@@ -17,7 +18,9 @@ const MARGIN = 12;
 /**
  * A floating panel anchored to its trigger (portal + fixed position): opening it never
  * moves the layout. Holds interactive content (switches, selects, lists). Closes on Esc
- * (focus returns to the trigger), a click outside, resize or page scroll.
+ * (focus returns to the trigger), a click outside, resize or page scroll. A `CompactSelect`
+ * picker opened from inside it lives in its own portal: taps, scrolling and the Esc that
+ * closes the picker all count as inside, so the panel stays open underneath.
  */
 export function Popover({
   trigger,
@@ -70,6 +73,8 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      // Already handled (an open picker inside closed itself on this Esc).
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         setOpen(false);
         anchor?.focus();
@@ -78,13 +83,19 @@ export function Popover({
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node;
       if (anchor?.contains(target) || panelRef.current?.contains(target)) return;
-      // A native <select> menu or our own dialogs render outside: only close on real outsides.
-      if (target instanceof Element && target.closest('[role="dialog"][aria-modal="true"]')) return;
+      // Our own pickers and dialogs render outside: only close on real outsides.
+      if (
+        target instanceof Element &&
+        target.closest(`[role="dialog"][aria-modal="true"], ${SELECT_PORTAL}`)
+      )
+        return;
       setOpen(false);
     };
     const onScroll = (e: Event) => {
-      // Scrolling inside the panel (a long name list) must not close it.
-      if (panelRef.current?.contains(e.target as Node)) return;
+      // Scrolling inside the panel (a long name list) or its picker must not close it.
+      const target = e.target;
+      if (panelRef.current?.contains(target as Node)) return;
+      if (target instanceof Element && target.closest(SELECT_PORTAL)) return;
       setOpen(false);
     };
     document.addEventListener('keydown', onKey);

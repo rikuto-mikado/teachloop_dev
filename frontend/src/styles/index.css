@@ -2,6 +2,13 @@
 
 /* Short class windows (1366×657, 1280×720): the in-class sidebar tightens to stay one screen. */
 @custom-variant short (@media (max-height: 720px));
+/* Tall screens (1920×1080 and up): one-screen layouts give their cards more room to breathe. */
+@custom-variant tall (@media (min-height: 62rem));
+
+/* A screen built to fit one viewport (the wide student MatchResult beside its chat panel)
+   carries `data-viewport-lock`; the frame around it locks to the viewport only while it is
+   there (`lg:viewport-lock:h-dvh`), so every other screen keeps scrolling the page. */
+@custom-variant viewport-lock (&:has([data-viewport-lock]));
 
 /* `dark:` follows the chosen theme: an explicit data-theme wins, else the device setting. */
 @custom-variant dark {
@@ -300,6 +307,36 @@
     }
     50% {
       outline-color: var(--help);
+    }
+  }
+
+  /* Connection dot. Connected: one soft ripple leaves the dot, then a long rest (calm on a
+     projector, still visibly live). Reconnecting: the dot itself breathes, a different
+     rhythm from the ripple, so the two states never read alike at a glance. */
+  --animate-conn-ripple: conn-ripple 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  --animate-conn-breathe: conn-breathe 1.8s ease-in-out infinite;
+
+  @keyframes conn-ripple {
+    0% {
+      transform: scale(1);
+      opacity: 0.45;
+    }
+    40%,
+    100% {
+      transform: scale(2.8);
+      opacity: 0;
+    }
+  }
+
+  @keyframes conn-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(0.78);
+      opacity: 0.45;
     }
   }
 
