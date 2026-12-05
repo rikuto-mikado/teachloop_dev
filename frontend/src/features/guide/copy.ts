@@ -579,6 +579,15 @@ const guideCopyJa = {
   shotsNote: '画面は日本語表示・ライトテーマのものです。',
   figureNo: (n: number) => `図${n}`,
   pinsAria: (n: number) => `図中の番号${n}か所の説明`,
+  expandFigure: (n: number) => `図${n}を拡大して見る`,
+  /** The full-screen figure viewer (screenshots and diagrams, both guides). */
+  viewer: {
+    hint: 'ピンチ・ダブルタップで拡大',
+    zoomIn: '拡大',
+    zoomOut: '縮小',
+    fit: '全体を表示',
+    paneAria: '拡大表示。ドラッグで移動、＋と−で拡大・縮小、0で全体を表示',
+  },
   tipLabel: { tip: 'ヒント', note: 'ポイント' },
   backToTop: 'ページの先頭へ',
   /** Header pill to the developer & architecture guide. */
