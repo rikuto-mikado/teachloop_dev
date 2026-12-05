@@ -1,4 +1,5 @@
 import { localized } from '@/lib/i18n';
+import { MAX_PARTICIPANTS } from '@/types/protocol';
 
 /** Landing, footer and not-found copy. */
 const landingCopyJa = {
@@ -43,6 +44,50 @@ const landingCopyJa = {
     product: '授業中の「わかった」と「教えて」をつなぐ、理解度チェック＆教え合いアプリ。',
     privacy: '部屋は授業のあいだだけ使えます。記録は部屋を閉じるか、12時間たつと自動で消えます。',
     github: (user: string) => `制作者 ${user} の GitHub（新しいタブで開きます）`,
+    /** Opens the privacy & usage dialog (for teachers and school IT reviewers). */
+    guide: 'データと利用案内',
+    version: (date: string) => `バージョン ${date}（この日に更新）`,
+    maintenance: 'メンテナンス枠',
+    maintenanceWhen: '毎週土曜 22:00–24:00 JST',
+    maintenanceInfo: 'メンテナンスについて',
+    maintenanceNote:
+      'システムの更新は原則として毎週土曜 22:00–24:00（軽微な更新は 23:00–24:00）に必要に応じて行います。セキュリティ対応など緊急時は上記以外でも一時的にご利用いただけない場合があります。',
+  },
+  guide: {
+    title: 'データと利用案内',
+    lead: 'TeachLoop が扱うデータと、学校で使うときのご案内です。',
+    sections: {
+      data: {
+        title: 'データはずっとは残りません',
+        points: [
+          'アカウント登録・ログイン・メールアドレスは不要です。',
+          '名前・回答・チャット・授業のまとめは、サーバーのメモリの中にだけ置かれます（データベースには保存しません）。',
+          '部屋を閉じるか、12時間操作がないと自動で消えます。サーバーの再起動でも消えます。',
+        ],
+      },
+      device: {
+        title: '端末に残るもの・追跡なし',
+        points: [
+          '広告・外部のアクセス解析・追跡用のCookieは使いません。',
+          'ブラウザに保存するのは、表示の設定（テーマ・言語・音）と、うっかり再読み込みしたときに授業へ戻るための情報だけです。',
+        ],
+      },
+      classroom: {
+        title: '授業で使うには',
+        points: [
+          'アプリのインストールは不要です。スマホ・タブレット・Chromebook・パソコンの新しいブラウザで使えます。',
+          '通信は暗号化されています（HTTPS と WebSocket の wss://）。学校のネットワークでこの2つが使えるようにしてください。',
+          `1つの部屋に${MAX_PARTICIPANTS}人まで参加できます。プロジェクターに映すときは、生徒の名前を隠す表示に切り替えられます。`,
+        ],
+      },
+      maintenance: {
+        title: 'メンテナンスと記録の保存',
+        points: [
+          '更新は原則として毎週土曜 22:00–24:00 JST（軽微な更新は 23:00–24:00）に行います。セキュリティ対応など緊急時は、これ以外の時間にも一時的に使えないことがあります。',
+          '記録を残したいときは、授業の終わりの画面から CSV を保存するか、印刷・PDF保存をしてください。',
+        ],
+      },
+    },
   },
   notFound: {
     title: 'ページが見つかりません',
@@ -95,6 +140,49 @@ const landingCopyEn: typeof landingCopyJa = {
     privacy:
       'Rooms last for one class. Records are deleted when the room closes or automatically after 12 hours.',
     github: (user: string) => `GitHub of the author, ${user} (opens in a new tab)`,
+    guide: 'Privacy & usage',
+    version: (date: string) => `Version ${date} (updated that day)`,
+    maintenance: 'Maintenance',
+    maintenanceWhen: 'Sat 22:00–24:00 JST',
+    maintenanceInfo: 'About maintenance',
+    maintenanceNote:
+      'Planned updates run as needed on Saturdays 22:00–24:00 JST (minor updates 23:00–24:00). Urgent security fixes may cause brief downtime outside this window.',
+  },
+  guide: {
+    title: 'Privacy & usage',
+    lead: 'What TeachLoop does with data, and what to know before using it at school.',
+    sections: {
+      data: {
+        title: 'Nothing is kept for good',
+        points: [
+          'No account, login or email address is needed.',
+          'Names, answers, chats and class summaries live only in the server’s memory — never in a database.',
+          'They are deleted automatically when the room closes or after 12 hours without activity, and whenever the server restarts.',
+        ],
+      },
+      device: {
+        title: 'On your device · no tracking',
+        points: [
+          'No ads, no third-party analytics, no tracking cookies.',
+          'Your browser keeps only display settings (theme, language, sound) and what it needs to bring you back to a class after an accidental reload.',
+        ],
+      },
+      classroom: {
+        title: 'Using it in class',
+        points: [
+          'Nothing to install: it runs in current browsers on phones, tablets, Chromebooks and PCs.',
+          'Connections are encrypted (HTTPS and WebSocket wss://); your school network needs to allow both.',
+          `Up to ${MAX_PARTICIPANTS} people per room. When projecting, you can switch to hiding student names.`,
+        ],
+      },
+      maintenance: {
+        title: 'Maintenance & keeping records',
+        points: [
+          'Updates run as needed on Saturdays 22:00–24:00 JST (minor ones 23:00–24:00). Urgent security fixes may cause brief downtime outside this window.',
+          'To keep a record, save the CSV or print / save as PDF from the end-of-class screen.',
+        ],
+      },
+    },
   },
   notFound: {
     title: 'Page not found',

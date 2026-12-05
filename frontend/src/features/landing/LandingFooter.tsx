@@ -1,6 +1,20 @@
-import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronRight,
+  MonitorSmartphone,
+  School,
+  ShieldCheck,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Glyph } from '@/components/icons/Glyph';
 import { LogoMark, Wordmark } from '@/components/Logo';
+import { Button } from '@/components/ui/Button';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { Modal } from '@/components/ui/Modal';
+import { cn } from '@/lib/cn';
+import { commonCopy } from '@/lib/commonCopy';
 import { landingCopy } from './copy';
 
 const GITHUB_USER = 'rikuto-mikado';
@@ -15,9 +29,79 @@ function GitHubMark({ className }: { className?: string }) {
   );
 }
 
-/** Landing-page-only footer: product line, data note, and the author's GitHub. */
+/** The guide's four sections, in reading order, each with its icon badge. */
+const GUIDE_SECTIONS: {
+  key: 'data' | 'device' | 'classroom' | 'maintenance';
+  icon: LucideIcon;
+  badge: string;
+}[] = [
+  { key: 'data', icon: ShieldCheck, badge: 'bg-ok-soft text-ok-ink' },
+  { key: 'device', icon: MonitorSmartphone, badge: 'bg-unsure-soft text-unsure-ink' },
+  { key: 'classroom', icon: School, badge: 'bg-brand-soft text-brand-ink' },
+  { key: 'maintenance', icon: Wrench, badge: 'bg-help-soft text-help-ink' },
+];
+
+/** "Privacy & usage": what happens to data and what a school needs, in four short parts. */
+function GuideDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const g = landingCopy.guide;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={g.title}
+      description={g.lead}
+      size="md"
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          {commonCopy.close}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {GUIDE_SECTIONS.map(({ key, icon: Icon, badge }) => {
+          const section = g.sections[key];
+          return (
+            <section
+              key={key}
+              className="flex gap-3.5 rounded-lg bg-surface p-4 ring-1 ring-line ring-inset"
+            >
+              <span
+                className={cn('grid size-9 shrink-0 place-items-center rounded-md', badge)}
+                aria-hidden="true"
+              >
+                <Icon className="size-4.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="pt-1.5 text-[15px] leading-snug font-extrabold text-ink">
+                  {section.title}
+                </h3>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {section.points.map((point) => (
+                    <li
+                      key={point}
+                      className="relative pl-3.5 text-sm leading-relaxed text-ink-2 before:absolute before:top-[0.6em] before:left-0.5 before:size-1.5 before:rounded-full before:bg-line-strong"
+                    >
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Landing-page-only footer: product line, data note (with the privacy & usage guide), the
+ * author's GitHub, and a quiet bottom bar with the build's version and maintenance window.
+ */
 export function LandingFooter() {
+  const f = landingCopy.footer;
   const year = new Date().getFullYear();
+  const [guideOpen, setGuideOpen] = useState(false);
   return (
     <footer className="glass-bar mt-auto border-t border-line/80">
       <div className="safe-px mx-auto flex w-full max-w-5xl flex-col gap-6 pt-8 pb-6 sm:flex-row sm:items-start sm:justify-between">
@@ -43,10 +127,25 @@ export function LandingFooter() {
               </span>
             </span>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted">{landingCopy.footer.product}</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{f.product}</p>
           <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-faint">
             <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {landingCopy.footer.privacy}
+            <span>
+              {f.privacy}
+              {commonCopy.sentenceGap}
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                aria-haspopup="dialog"
+                className="group -my-1 inline-flex items-center gap-0.5 rounded-xs py-1 font-bold whitespace-nowrap text-muted underline decoration-line-strong decoration-1 underline-offset-[3px] transition-colors duration-(--duration-base) hover:text-brand hover:decoration-brand/50"
+              >
+                {f.guide}
+                <ChevronRight
+                  className="size-3 transition-transform duration-(--duration-base) ease-(--ease-out-soft) group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </button>
+            </span>
           </p>
         </div>
 
@@ -54,7 +153,7 @@ export function LandingFooter() {
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={landingCopy.footer.github(GITHUB_USER)}
+          aria-label={f.github(GITHUB_USER)}
           className="group inline-flex items-center gap-3 self-start rounded-lg bg-surface py-2.5 pr-3.5 pl-2.5 shadow-soft ring-1 ring-line transition-[box-shadow,transform] duration-(--duration-base) ease-(--ease-out-soft) hover:-translate-y-0.5 hover:shadow-card hover:ring-line-strong active:translate-y-0"
         >
           <span className="grid size-9 place-items-center rounded-md bg-ink text-canvas">
@@ -70,9 +169,30 @@ export function LandingFooter() {
           />
         </a>
       </div>
-      <div className="safe-px safe-pb mx-auto w-full max-w-5xl border-t border-line/60 pt-4 text-xs text-faint">
-        <small className="tnum">© {year} TeachLoop</small>
+      <div className="safe-px safe-pb mx-auto flex w-full max-w-5xl flex-col gap-x-6 gap-y-1 border-t border-line/60 pt-3 text-xs text-faint sm:flex-row sm:items-center sm:justify-between">
+        <small className="tnum py-1 text-xs">
+          © {year} TeachLoop
+          <span className="mx-1.5 text-line-strong" aria-hidden="true">
+            ·
+          </span>
+          <span className="sr-only">{f.version(__BUILD_DATE__)}</span>
+          <span aria-hidden="true" title={f.version(__BUILD_DATE__)}>
+            v{__BUILD_DATE__}
+          </span>
+        </small>
+        <p className="-ml-0.5 flex items-center gap-1.5 sm:ml-0">
+          <Wrench className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {f.maintenance}
+            {commonCopy.colon}
+            <span className="tnum whitespace-nowrap">{f.maintenanceWhen}</span>
+          </span>
+          <span className="-my-1.5 -mr-1.5">
+            <InfoTip label={f.maintenanceInfo}>{f.maintenanceNote}</InfoTip>
+          </span>
+        </p>
       </div>
+      <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
     </footer>
   );
 }
