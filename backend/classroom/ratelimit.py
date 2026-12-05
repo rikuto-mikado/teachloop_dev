@@ -121,14 +121,17 @@ def client_ip_from_scope(scope: Mapping[str, object]) -> str:
     return client_ip_from_headers(headers, peer if isinstance(peer, str) else None)
 
 
-# Room creation: a burst of 30, then one more every minute (≤ 60 / hour). Generous on
-# purpose: a whole school often shares one public IP, and every demo creates a room.
-# The real guard against filling memory is MAX_ROOMS.
-room_creation_limiter = KeyedRateLimiter(capacity=30, period_seconds=30 * 60)
-# Lookups are generous: a whole school can share one public IP, and 40 students joining
-# at once must never be throttled.
-room_lookup_limiter = KeyedRateLimiter(capacity=120, period_seconds=60)
-# Unknown room codes, via REST *or* WebSocket hello: this is what stops code enumeration.
-room_miss_limiter = KeyedRateLimiter(capacity=30, period_seconds=60)
+# School-scale, shared-NAT friendly rate limits (SPEC.md §4): a single school public IP
+# often serves 3–5 classrooms (150–200 students) joining at the exact same minute.
+#
+# Room creation: 60 / 30 min per IP (burst of 60, then 1 every 30 s). Generous for
+# multiple simultaneous classrooms and demos; MAX_ROOMS is the real memory guard.
+room_creation_limiter = KeyedRateLimiter(capacity=60, period_seconds=30 * 60)
+# Room pre-flight lookups: 300 / 60 s per IP — comfortably handles 150–200+ simultaneous
+# joins plus reloads behind one school NAT.
+room_lookup_limiter = KeyedRateLimiter(capacity=300, period_seconds=60)
+# Unknown room codes, via REST *or* WebSocket hello: 60 / 60 s per IP — tolerates typos
+# across multiple classes while keeping 6-digit brute-force enumeration infeasible.
+room_miss_limiter = KeyedRateLimiter(capacity=60, period_seconds=60)
 
 WS_MESSAGES_PER_SECOND = 20

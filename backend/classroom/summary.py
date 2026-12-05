@@ -38,11 +38,16 @@ def build_summary(room: Room) -> SessionSummary:
     final = room.final_recheck_round
     if room.recheck_enabled and final is not None:
         title = next((r["title"] for r in rounds if r["round"] == final), None)
+        # Count active participants who were grouped in the final round, plus anyone who
+        # already submitted a recheck before being removed (removed students who did not
+        # answer can no longer submit, so they must not hold openRecheck open forever).
         grouped = [
             e
-            for entries in room.records.values()
+            for sid, entries in room.records.items()
             for e in entries
-            if e.round == final and e.group_no is not None
+            if e.round == final
+            and e.group_no is not None
+            and (sid in room.participants or e.recheck is not None)
         ]
         if title is not None and grouped:
             open_recheck = OpenRecheck(
@@ -52,7 +57,9 @@ def build_summary(room: Room) -> SessionSummary:
             )
 
     return SessionSummary(
-        totalJoined=len(room.participants),
+        # Distinct students in the session (current participants + removed students with
+        # archived answers) so totalJoined is never smaller than any round's answered count.
+        totalJoined=len(students),
         roundCount=len(rounds),
         rounds=[RoundSummary(**r) for r in rounds],
         students=students,

@@ -30,11 +30,15 @@ from .protocol import (
     CLOSE_REJECTED,
     CLOSE_UNAUTHORIZED,
     ERROR_MESSAGES,
+    GROUP_CHECK_BURST,
+    GROUP_CHECK_BURST_SECONDS,
     HELLO_TIMEOUT_SECONDS,
     HELP_CALL_BURST,
     HELP_CALL_BURST_SECONDS,
     RECHECK_BURST,
     RECHECK_BURST_SECONDS,
+    SQUAD_BURST,
+    SQUAD_BURST_SECONDS,
     ClientRole,
     ErrorCode,
 )
@@ -52,12 +56,57 @@ logger = logging.getLogger(__name__)
 
 COALESCE_SECONDS = 0.04
 MAX_REQ_ID_LEN = 64
+# The largest real message (host.set_plan: 30 short titles) is a few KB. Anything bigger
+# is refused before it is parsed (Daphne alone would accept up to 1 MiB).
+MAX_INBOUND_CHARS = 16 * 1024
 
 Payload = dict[str, Any]
 # Who must be told about a mutation: None = everyone in the room; a list = only these
 # students (the host always is); NO_BROADCAST = nobody else (connection-local changes).
 Scope = frozenset[str] | Literal["none"] | None
 NO_BROADCAST: Literal["none"] = "none"
+
+# おたすけ隊 offers run out on the server's clock even when nobody sends anything: one
+# watcher task per room with an offer out, sleeping until the earliest deadline.
+_offer_watchers: dict[str, asyncio.Task[None]] = {}
+# Never wake more often than this (a test clock that does not move must not spin).
+_OFFER_WATCH_MIN_SLEEP = 0.05
+
+
+def watch_offers(room: Room) -> None:
+    """Make sure a watcher expires this room's open offers on time. Every offer lasts the
+    same time, so a running watcher (asleep until the earliest deadline) covers new ones."""
+    if room.next_offer_deadline_ms() is None:
+        return
+    running = _offer_watchers.get(room.code)
+    if running is not None and not running.done():
+        return
+    task = asyncio.create_task(_expire_offers(room.code))
+    _offer_watchers[room.code] = task
+    task.add_done_callback(lambda done: _forget_watcher(room.code, done))
+
+
+def _forget_watcher(code: str, task: asyncio.Task[None]) -> None:
+    if _offer_watchers.get(code) is task:
+        del _offer_watchers[code]
+
+
+async def _expire_offers(code: str) -> None:
+    while True:
+        room = store.get(code)
+        deadline = room.next_offer_deadline_ms() if room is not None else None
+        if room is None or deadline is None:
+            return
+        delay = (deadline - room.now_ms()) / 1000
+        await asyncio.sleep(max(delay, _OFFER_WATCH_MIN_SLEEP))
+        room = store.get(code)
+        if room is None:
+            return
+        async with room.lock:
+            # The offer's relay to the next helper happens inside, under the same lock.
+            expired = room.expire_offers()
+        if expired:
+            hub.changed(code, None)
 
 
 class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
@@ -81,6 +130,13 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         # turn into a stream of alerts.
         self._call_bucket = TokenBucket(HELP_CALL_BURST, HELP_CALL_BURST_SECONDS, time.monotonic)
         self._recheck_bucket = TokenBucket(RECHECK_BURST, RECHECK_BURST_SECONDS, time.monotonic)
+        # 教え合い完了 can be undone: tapping it on and off must not flood the group and host.
+        self._check_bucket = TokenBucket(
+            GROUP_CHECK_BURST, GROUP_CHECK_BURST_SECONDS, time.monotonic
+        )
+        # おたすけ隊 joins, answers and peer calls: tapping them on and off must not churn
+        # the dispatch (every change reaches the whole room).
+        self._squad_bucket = TokenBucket(SQUAD_BURST, SQUAD_BURST_SECONDS, time.monotonic)
         self._flush_task: asyncio.Task[None] | None = None
         self._bucket = TokenBucket(WS_MESSAGES_PER_SECOND, 1.0, time.monotonic)
         await self.accept()
@@ -104,6 +160,27 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
                 self._broadcast()
 
     # ------------------------------------------------------------------ inbound
+
+    async def receive(
+        self, text_data: str | None = None, bytes_data: bytes | None = None, **kwargs: Any
+    ) -> None:
+        # A malformed frame must never raise out of the consumer: Channels would drop the
+        # connection without calling disconnect(), leaving a ghost "online" seat (which the
+        # おたすけ隊 dispatch would still offer groups to) and a dead hub listener.
+        if self._closing:
+            return
+        content: Any = None
+        if text_data is not None and len(text_data) <= MAX_INBOUND_CHARS:
+            try:
+                content = json.loads(text_data)
+            except (ValueError, RecursionError):
+                content = None
+        if content is None:
+            # Invalid frames cost a token too, so they are no cheaper than valid ones.
+            code = ErrorCode.INVALID_INPUT if self._bucket.allow() else ErrorCode.RATE_LIMITED
+            await self._send_error(None, code)
+            return
+        await self.receive_json(content)
 
     async def receive_json(self, content: Any, **kwargs: Any) -> None:
         if self._closing:
@@ -154,6 +231,7 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             return
 
         if self.store_has_room():
+            watch_offers(room)
             await self._send_state(room)
         if req_id is not None:
             await self.send_json({"type": "ack", "reqId": req_id})
@@ -191,6 +269,8 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
                 "host.set_recheck": self._host_set_recheck,
                 "host.set_avoid_repeat": self._host_set_avoid_repeat,
                 "host.help_resolve": self._host_help_resolve,
+                "host.set_help_call": self._host_set_help_call,
+                "host.set_helper_squad": self._host_set_helper_squad,
             }
         return {
             "student.answer": self._student_answer,
@@ -199,6 +279,10 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             "student.chat_send": self._student_chat_send,
             "student.recheck": self._student_recheck,
             "student.help_call": self._student_help_call,
+            "student.squad_join": self._student_squad_join,
+            "student.squad_respond": self._student_squad_respond,
+            "student.squad_finish": self._student_squad_finish,
+            "student.peer_call": self._student_peer_call,
         }
 
     # -------------------------------------------------------------------- hello
@@ -255,6 +339,7 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             self._hello_task = None
         hub.join(self.code, self)
         self._joined = True
+        watch_offers(room)  # a helper back online may just have been offered a group
         await self.send_json(
             {
                 "type": "welcome",
@@ -400,6 +485,20 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
         async with room.lock:
             room.resolve_help(content.get("groupNo"))
 
+    async def _host_set_help_call(self, room: Room, content: Payload) -> None:
+        enabled = content.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        async with room.lock:
+            room.set_help_call(enabled)
+
+    async def _host_set_helper_squad(self, room: Room, content: Payload) -> None:
+        enabled = content.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        async with room.lock:
+            room.set_helper_squad(enabled)
+
     def _take_chat_token(self) -> None:
         if not self._chat_bucket.allow():
             raise DomainError(
@@ -423,15 +522,30 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
     # Group-local mutations only reach that group (and the host): with 25 groups this
     # avoids rebuilding ~50 views for every chat message.
     async def _student_group_done(self, room: Room, content: Payload) -> Scope:
+        # Older clients send no flag: a plain 教え合い完了 tap is a check-off.
+        checked = content.get("checked", True)
+        if not isinstance(checked, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        if not self._check_bucket.allow():
+            raise DomainError(ErrorCode.RATE_LIMITED, "少し待ってからもう一度おしてね。")
         async with room.lock:
             was_calling = room.help_order()
-            room.group_done(self._my_id())
-            queue_moved = room.help_order() != was_calling
-        return None if queue_moved else room.mates_of(self._my_id())
+            squad_rev = room.squad_rev
+            room.group_done(self._my_id(), checked)
+            # A finished group can end a visit and free its helper for the next group.
+            moved = room.help_order() != was_calling or room.squad_rev != squad_rev
+        return None if moved else room.mates_of(self._my_id())
 
     async def _student_chat_send(self, room: Room, content: Payload) -> Scope:
+        visit = content.get("visit", False)
+        if not isinstance(visit, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
         self._take_chat_token()
         async with room.lock:
+            if visit:
+                # おたすけ隊: into the chat of the group this helper is visiting.
+                group_no = room.helper_chat(self._my_id(), content.get("text"))
+                return room.group_member_ids(group_no)
             room.student_chat(self._my_id(), content.get("text"))
         return room.mates_of(self._my_id())
 
@@ -453,6 +567,46 @@ class RoomConsumer(AsyncJsonWebsocketConsumer):  # type: ignore[misc]
             raise DomainError(ErrorCode.RATE_LIMITED, "先生をよぶのは少し待ってからにしてね。")
         async with room.lock:
             room.call_teacher(self._my_id(), active)
+
+    # おたすけ隊 changes reach every connection: standby counts show on every group that is
+    # still working (only connections whose own view changed get a push).
+    def _take_squad_token(self) -> None:
+        if not self._squad_bucket.allow():
+            raise DomainError(ErrorCode.RATE_LIMITED, "少し待ってからもう一度おしてね。")
+
+    async def _student_squad_join(self, room: Room, content: Payload) -> None:
+        active = content.get("active")
+        if not isinstance(active, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        self._take_squad_token()
+        async with room.lock:
+            room.squad_join(self._my_id(), active)
+
+    async def _student_squad_respond(self, room: Room, content: Payload) -> None:
+        accept = content.get("accept")
+        group_no = content.get("groupNo")
+        if (
+            not isinstance(accept, bool)
+            or isinstance(group_no, bool)
+            or not isinstance(group_no, int)
+        ):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        self._take_squad_token()
+        async with room.lock:
+            room.squad_respond(self._my_id(), group_no, accept)
+
+    async def _student_squad_finish(self, room: Room, content: Payload) -> None:
+        async with room.lock:
+            room.squad_finish(self._my_id())
+
+    async def _student_peer_call(self, room: Room, content: Payload) -> None:
+        active = content.get("active")
+        if not isinstance(active, bool):
+            raise DomainError(ErrorCode.INVALID_INPUT)
+        if active:
+            self._take_squad_token()
+        async with room.lock:
+            room.peer_call(self._my_id(), active)
 
     async def _student_rename(self, room: Room, content: Payload) -> None:
         async with room.lock:

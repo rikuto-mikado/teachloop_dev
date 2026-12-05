@@ -62,6 +62,12 @@ def raises(code: ErrorCode) -> pytest.RaisesExc[DomainError]:
     return pytest.raises(DomainError, match=code.value)
 
 
+def finish_group(room: Room, student_id: str) -> None:
+    """教え合い完了 is unanimous: every member of the student's group checks off."""
+    for sid in room.mates_of(student_id):
+        room.group_done(sid)
+
+
 # ------------------------------------------------------------------ もう一回チェック
 
 
@@ -86,6 +92,9 @@ def test_recheck_requires_setting_matched_and_a_finished_group() -> None:
     with raises(ErrorCode.INVALID_STATE):
         room.recheck(ids[1], "ok")  # group still teaching
     room.group_done(ids[1])
+    with raises(ErrorCode.INVALID_STATE):
+        room.recheck(ids[1], "ok")  # checked off, but the partner has not yet
+    finish_group(room, ids[1])
     room.recheck(ids[1], "ok")
     assert student_view(room, ids[1])["myRecheck"] == "ok"
     room.recheck(ids[1], "unsure")  # changing it overwrites
@@ -105,7 +114,7 @@ def test_recheck_is_private_to_the_student_and_visible_to_the_teacher() -> None:
     room, ids, _ = make_room(2)
     room.set_recheck(True)
     matched(room, ids, ["ok", "help"])
-    room.group_done(ids[0])
+    finish_group(room, ids[0])
     room.recheck(ids[1], "ok")
     assert student_view(room, ids[0])["myRecheck"] is None
     assert "recheck" not in str(student_view(room, ids[0])["matchInfo"])
@@ -117,7 +126,7 @@ def test_rematch_clears_rechecks() -> None:
     room, ids, _ = make_room()
     room.set_recheck(True)
     matched(room, ids, ["ok", "help", "ok", "help"])
-    room.group_done(ids[1])
+    finish_group(room, ids[1])
     room.recheck(ids[1], "ok")
     room.match()
     assert all(m["recheck"] is None for g in teacher_view(room)["groups"] for m in g["members"])
@@ -196,6 +205,9 @@ def test_help_call_cleared_by_group_done_and_new_groups() -> None:
     matched(room, ids, ["ok", "help"])
     room.call_teacher(ids[0], True)
     room.group_done(ids[1])
+    # One check-off is not the end of teaching: the partner may still need the teacher.
+    assert teacher_view(room)["groups"][0]["helpCalledAt"] is not None
+    room.group_done(ids[0])
     assert teacher_view(room)["groups"][0]["helpCalledAt"] is None
     room.call_teacher(ids[0], True)
     room.match()  # rematch → fresh groups

@@ -85,7 +85,7 @@ async def test_hello_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_websocket_hello_counts_towards_code_enumeration_limit() -> None:
     room = store.create()
-    for _ in range(30):
+    for _ in range(60):
         comm = connect("999999")
         await comm.connect()
         await comm.send_json_to({"type": "hello", "role": "student", "studentId": "probe1234"})
@@ -162,10 +162,24 @@ async def test_lesson_round_trip_and_no_answer_leakage() -> None:
     await recv_until(h, "ack")
     a_view = await latest_state(a)
     assert a_view["matchInfo"]["myRole"] == "teach"
-    assert a_view["matchInfo"]["partners"] == [{"name": "ぼたん", "role": "learn"}]
+    assert a_view["matchInfo"]["partners"] == [
+        {"name": "ぼたん", "role": "learn", "checked": False}
+    ]
 
-    await b.send_json_to({"type": "student.group_done", "reqId": "d"})
+    # 教え合い完了 is unanimous: one check-off shows as 1/2, the second finishes the group.
+    await b.send_json_to({"type": "student.group_done", "checked": "yes", "reqId": "bad"})
+    assert (await recv_until(b, "error"))["code"] == "INVALID_INPUT"
+    await b.send_json_to({"type": "student.group_done", "checked": True, "reqId": "d"})
     await recv_until(b, "ack")
+    h_view = await latest_state(h)
+    assert h_view["doneGroups"] == 0
+    assert (h_view["groups"][0]["checkedCount"], h_view["groups"][0]["memberCount"]) == (1, 2)
+    a_info = (await latest_state(a))["matchInfo"]
+    assert (a_info["done"], a_info["myChecked"], a_info["checkedCount"]) == (False, False, 1)
+    assert a_info["partners"][0]["checked"] is True
+    # An older client sends no flag: still a check-off.
+    await a.send_json_to({"type": "student.group_done", "reqId": "d2"})
+    await recv_until(a, "ack")
     h_view = await latest_state(h)
     assert h_view["doneGroups"] == 1
 
@@ -439,9 +453,10 @@ async def test_help_call_and_recheck_reach_only_who_needs_them() -> None:
             codes.append(msg["code"])
     assert "RATE_LIMITED" in codes
 
-    # もう一回チェック: only the student and the host see it.
-    await a.send_json_to({"type": "student.group_done", "reqId": "g"})
-    await recv_until(a, "ack")
+    # もう一回チェック: only the student and the host see it (once the whole group is done).
+    for comm in (a, mate):
+        await comm.send_json_to({"type": "student.group_done", "checked": True, "reqId": "g"})
+        await recv_until(comm, "ack")
     await latest_state(mate)
     await a.send_json_to({"type": "student.recheck", "choice": "ok", "reqId": "k"})
     await recv_until(a, "ack")
@@ -503,3 +518,187 @@ async def test_matching_is_throttled_per_room() -> None:
     assert "RATE_LIMITED" in codes[4:]
     for comm in (h, a, b):
         await comm.disconnect()
+
+
+async def test_group_check_offs_reach_only_the_group_and_are_throttled() -> None:
+    room = store.create()
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    c = await student(room, "student_c", "C")
+    d = await student(room, "student_d", "D")
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm, choice in ((a, "ok"), (b, "help"), (c, "ok"), (d, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "x"})
+        await recv_until(comm, "ack")
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+    comms = {"A": a, "B": b, "C": c, "D": d}
+    mate_name = (await latest_state(a))["matchInfo"]["partners"][0]["name"]
+    mate = comms[mate_name]
+    outsiders = [comm for name, comm in comms.items() if name not in ("A", mate_name)]
+    for comm in (mate, *outsiders, h):
+        await latest_state(comm)
+
+    # A partial check-off: the partner and the host see it, other groups get no push.
+    await a.send_json_to({"type": "student.group_done", "checked": True, "reqId": "c"})
+    await recv_until(a, "ack")
+    assert (await latest_state(mate))["matchInfo"]["checkedCount"] == 1
+    for comm in outsiders:
+        assert await comm.receive_nothing(timeout=0.15)
+    assert sum(g["checkedCount"] for g in (await latest_state(h))["groups"]) == 1
+
+    # Undo / redo again and again is throttled.
+    codes = []
+    for i in range(10):
+        checked = i % 2 == 1
+        await a.send_json_to({"type": "student.group_done", "checked": checked, "reqId": f"t{i}"})
+    while not await a.receive_nothing(timeout=0.2):
+        msg = await a.receive_json_from()
+        if msg["type"] == "error":
+            codes.append(msg["code"])
+    assert "RATE_LIMITED" in codes
+    for comm in (h, a, b, c, d):
+        await comm.disconnect()
+
+
+async def test_help_call_switch_and_helper_squad_over_websocket() -> None:
+    """先生をよぶ off refuses calls; おたすけ隊 offers run out on the server's own clock and
+    move on, and simultaneous taps never make two requests or two helpers."""
+    room = store.create()
+    room.offer_seconds = 1  # keep the test quick
+    h = await host(room)
+    a = await student(room, "student_a", "A")
+    b = await student(room, "student_b", "B")
+    c = await student(room, "student_c", "C")
+    d = await student(room, "student_d", "D")
+    comms = {"A": a, "B": b, "C": c, "D": d}
+
+    await h.send_json_to({"type": "host.set_help_call", "enabled": False, "reqId": "o"})
+    await recv_until(h, "ack")
+    assert (await latest_state(a))["helpCallEnabled"] is False
+    await h.send_json_to({"type": "host.set_helper_squad", "enabled": "yes", "reqId": "bad"})
+    assert (await recv_until(h, "error"))["code"] == "INVALID_INPUT"
+    await h.send_json_to({"type": "host.set_helper_squad", "enabled": True, "reqId": "q"})
+    await recv_until(h, "ack")
+
+    await h.send_json_to({"type": "host.start", "title": "問題", "reqId": "s"})
+    await recv_until(h, "ack")
+    for comm, choice in ((a, "ok"), (b, "help"), (c, "ok"), (d, "help")):
+        await comm.send_json_to({"type": "student.answer", "choice": choice, "reqId": "x"})
+        await recv_until(comm, "ack")
+    await h.send_json_to({"type": "host.match", "reqId": "m"})
+    await recv_until(h, "ack")
+
+    a_view = await latest_state(a)
+    mate = comms[a_view["matchInfo"]["partners"][0]["name"]]
+    askers = [comm for comm in comms.values() if comm not in (a, mate)]
+    await a.send_json_to({"type": "student.help_call", "active": True, "reqId": "c"})
+    assert (await recv_until(a, "error"))["code"] == "INVALID_STATE"
+
+    # A's pair finishes; A joins the squad.
+    for comm in (a, mate):
+        await comm.send_json_to({"type": "student.group_done", "checked": True, "reqId": "g"})
+        await recv_until(comm, "ack")
+    await a.send_json_to({"type": "student.squad_join", "active": True, "reqId": "j"})
+    await recv_until(a, "ack")
+    asker_view = await latest_state(askers[0])
+    assert asker_view["matchInfo"]["squadStandby"] == 1, "working groups see free helpers"
+
+    # Both members of the other group ask at the same moment: one request, one offer.
+    await asyncio.gather(
+        *(
+            comm.send_json_to({"type": "student.peer_call", "active": True, "reqId": "p"})
+            for comm in askers
+        )
+    )
+    for comm in askers:
+        await recv_until(comm, "ack")
+    squad = (await latest_state(a))["squad"]
+    assert squad["status"] == "offered"
+    target = squad["offer"]["groupNo"]
+    groups = (await latest_state(h))["groups"]
+    assert [g["peerHelp"]["status"] if g["peerHelp"] else None for g in groups].count(
+        "searching"
+    ) == 1
+
+    # Nobody answers: the watcher expires it on time and everyone hears about it.
+    await asyncio.sleep(1.3)
+    squad = (await latest_state(a))["squad"]
+    assert squad["status"] == "off"
+    assert squad["missed"] is True
+    assert (await latest_state(askers[0]))["matchInfo"]["peerHelp"]["status"] == "waiting"
+    await a.send_json_to(
+        {"type": "student.squad_respond", "groupNo": target, "accept": True, "reqId": "late"}
+    )
+    assert (await recv_until(a, "error"))["code"] == "INVALID_STATE"
+
+    # Back on standby: the waiting group is offered again only to a helper who has not
+    # passed on it — A let it run out, so the mate (who joins now) is asked instead.
+    await mate.send_json_to({"type": "student.squad_join", "active": True, "reqId": "j2"})
+    await recv_until(mate, "ack")
+    squad = (await latest_state(mate))["squad"]
+    assert squad["status"] == "offered"
+    # Two accepts race: only the helper who was offered gets the group.
+    await asyncio.gather(
+        a.send_json_to(
+            {"type": "student.squad_respond", "groupNo": target, "accept": True, "reqId": "r1"}
+        ),
+        mate.send_json_to(
+            {"type": "student.squad_respond", "groupNo": target, "accept": True, "reqId": "r2"}
+        ),
+    )
+    assert (await recv_until(a, "error"))["code"] == "INVALID_STATE"
+    await recv_until(mate, "ack")
+    visit = (await latest_state(mate))["squad"]["visit"]
+    assert visit["groupNo"] == target
+    helped = (await latest_state(askers[0]))["matchInfo"]["peerHelp"]
+    assert helped["status"] == "helping"
+    assert helped["helperName"] is not None
+
+    # The visitor's chat reaches the group (and is marked as a helper's).
+    await h.send_json_to({"type": "host.set_chat", "enabled": True, "reqId": "ch"})
+    await recv_until(h, "ack")
+    await mate.send_json_to(
+        {"type": "student.chat_send", "text": "きたよ", "visit": True, "reqId": "t"}
+    )
+    await recv_until(mate, "ack")
+    chat = (await latest_state(askers[1]))["matchInfo"]["chat"]
+    assert chat[-1]["text"] == "きたよ"
+    assert chat[-1]["fromHelper"] is True
+    await mate.send_json_to({"type": "student.chat_send", "text": "x", "visit": 1, "reqId": "v"})
+    assert (await recv_until(mate, "error"))["code"] == "INVALID_INPUT"
+
+    # おたすけ完了: back on standby, counted.
+    await mate.send_json_to({"type": "student.squad_finish", "reqId": "f"})
+    await recv_until(mate, "ack")
+    mate_view = await latest_state(mate)
+    assert mate_view["squad"]["status"] == "standby"
+    assert mate_view["helpedCount"] == 1
+    assert (await latest_state(askers[0]))["matchInfo"]["peerHelp"] is None
+    for comm in (h, a, b, c, d):
+        await comm.disconnect()
+
+
+async def test_malformed_frames_never_crash_the_connection() -> None:
+    """Invalid JSON, binary, oversized or absurdly nested frames get an error back; the
+    connection stays usable and the seat stays online (no ghost presence on a crash)."""
+    room = store.create()
+    comm = await student(room, "frames01")
+    bad: list[dict[str, Any]] = [
+        {"text_data": "{not json"},
+        {"bytes_data": b"\x00\x01"},
+        {"text_data": '"' + "x" * (consumers.MAX_INBOUND_CHARS + 1) + '"'},
+        {"text_data": "[" * 5000 + "]" * 5000},
+        {"text_data": "null"},
+    ]
+    for frame in bad:
+        await comm.send_to(**frame)
+        msg = await recv_until(comm, "error")
+        assert msg["code"] == "INVALID_INPUT"
+    assert room.participants["frames01"].online
+    await comm.send_json_to({"type": "ping"})
+    assert (await recv_until(comm, "pong"))["type"] == "pong"
+    await comm.disconnect()
+    assert not room.participants["frames01"].online

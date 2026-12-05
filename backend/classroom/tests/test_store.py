@@ -37,6 +37,12 @@ def raises(code: ErrorCode) -> pytest.RaisesExc[DomainError]:
     return pytest.raises(DomainError, match=code.value)
 
 
+def finish_group(room: Room, student_id: str) -> None:
+    """教え合い完了 is unanimous: every member of the student's group checks off."""
+    for sid in room.mates_of(student_id):
+        room.group_done(sid)
+
+
 def test_capacity_is_fifty() -> None:
     room = make_room()
     join(room, MAX_PARTICIPANTS)
@@ -94,7 +100,7 @@ def test_full_lesson_flow_and_summary() -> None:
     assert len(room.answers) == 2
     room.match()
     assert room.status == Status.MATCHED
-    room.group_done(a)
+    finish_group(room, a)
     assert all(mg.done for mg in room.groups)
 
     room.next_round("連立方程式")
@@ -178,11 +184,12 @@ def test_rematch_clears_done() -> None:
     room.answer(a, "ok")
     room.answer(b, "help")
     room.match()
-    room.group_done(b)
+    finish_group(room, b)
     assert room.groups[0].done
     room.match()
     assert room.status == Status.MATCHED
     assert not room.groups[0].done
+    assert not room.groups[0].done_by
 
 
 def test_group_done_marks_whole_group_only() -> None:
@@ -192,7 +199,7 @@ def test_group_done_marks_whole_group_only() -> None:
     for sid, choice in zip(ids, ["ok", "help", "ok", "help"], strict=True):
         room.answer(sid, choice)  # type: ignore[arg-type]
     room.match()
-    room.group_done(ids[0])
+    finish_group(room, ids[0])
     done = [mg.done for mg in room.groups]
     assert sorted(done) == [False, True]
 
@@ -243,6 +250,21 @@ def test_student_dropped_by_reset_can_rejoin_a_locked_room() -> None:
         room.admit("stranger", "しらない人")
 
 
+def test_students_dropped_by_resets_are_capped() -> None:
+    room = make_room()
+    first = f"dropped_{0:04d}"
+    room.admit(first, "さいしょ")
+    room.reset()
+    # Many more join/reset cycles than the cap: the set stays bounded, newest kept.
+    for i in range(1, MAX_PARTICIPANTS * 6):
+        room.admit(f"dropped_{i:04d}", "だれか")
+        room.reset()
+    room.set_lock(True)
+    room.admit(f"dropped_{MAX_PARTICIPANTS * 6 - 1:04d}", "さいご")
+    with raises(ErrorCode.ROOM_LOCKED):
+        room.admit(first, "さいしょ")
+
+
 def test_remove_participant() -> None:
     room = make_room()
     a, _b = join(room, 2)
@@ -284,7 +306,9 @@ def test_student_view_never_leaks_other_answers() -> None:
     view = student_view(room, a)
     assert view["matchInfo"] is not None
     assert view["matchInfo"]["myRole"] == "learn"
-    assert view["matchInfo"]["partners"] == [{"name": room.participants[b].name, "role": "teach"}]
+    assert view["matchInfo"]["partners"] == [
+        {"name": room.participants[b].name, "role": "teach", "checked": False}
+    ]
 
 
 def test_total_joined_formula() -> None:
@@ -308,6 +332,187 @@ def test_late_joiner_during_matched_sees_no_match() -> None:
     view = student_view(room, late)
     assert view["status"] == Status.MATCHED
     assert view["matchInfo"] is None
+
+
+def test_late_join_mid_answering_with_and_without_answering() -> None:
+    room = make_room()
+    a, b = join(room, 2)
+    room.start("第1問")
+    room.answer(a, "ok")
+    room.answer(b, "help")
+
+    # Late joiner C enters mid-ANSWERING and does NOT answer.
+    room.admit("late_silent", "遅刻C")
+    room.connect("late_silent")
+    tv = teacher_view(room)
+    assert tv["totalJoined"] == 3
+    assert tv["totalAnswered"] == 2
+    assert tv["unansweredNames"] == ["遅刻C"]
+    assert len(tv["okNames"]) + len(tv["unsureNames"]) + len(tv["helpNames"]) == tv["totalAnswered"]
+    assert tv["totalAnswered"] + len(tv["unansweredNames"]) == tv["totalJoined"]
+
+    # Late joiner D enters mid-ANSWERING and DOES answer.
+    room.admit("late_active", "遅刻D")
+    room.connect("late_active")
+    room.answer("late_active", "unsure")
+    tv = teacher_view(room)
+    assert tv["totalJoined"] == 4
+    assert tv["totalAnswered"] == 3
+    assert tv["unsureNames"] == ["遅刻D"]
+    assert tv["unansweredNames"] == ["遅刻C"]
+
+    # Matching includes D, leaves C in NoMatch, and keeps stats consistent.
+    room.match()
+    assert student_view(room, "late_active")["matchInfo"] is not None
+    assert student_view(room, "late_silent")["matchInfo"] is None
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"], tv["unansweredNames"]) == (4, 3, ["遅刻C"])
+
+    room.end()
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    assert summary["totalJoined"] == 4
+    assert summary["roundCount"] == 1
+    assert summary["rounds"][0]["answered"] == 3
+    assert (
+        summary["rounds"][0]["ok"],
+        summary["rounds"][0]["unsure"],
+        summary["rounds"][0]["help"],
+    ) == (1, 1, 1)
+    by_name = {s["name"]: s["choices"] for s in summary["students"]}
+    assert by_name["遅刻C"] == [None]
+    assert by_name["遅刻D"] == ["unsure"]
+    assert student_view(room, "late_silent")["record"] == []
+
+
+def test_late_join_mid_matched_joins_next_round_cleanly() -> None:
+    room = make_room()
+    a, b = join(room, 2)
+    room.start("第1問")
+    room.answer(a, "ok")
+    room.answer(b, "help")
+    room.match()
+
+    # Late joiner enters during MATCHED in an unlocked room: immediately admitted.
+    room.admit("late_m", "遅刻M")
+    room.connect("late_m")
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"]) == (3, 2)
+    assert tv["unansweredNames"] == ["遅刻M"]
+
+    sv = student_view(room, "late_m")
+    assert sv["status"] == Status.MATCHED
+    assert sv["matchInfo"] is None
+    assert sv["myAnswer"] is None
+    with raises(ErrorCode.INVALID_STATE):
+        room.answer("late_m", "ok")
+    with raises(ErrorCode.INVALID_STATE):
+        room.call_teacher("late_m", True)
+    rev = room.rev
+    room.group_done("late_m")  # silent no-op for ungrouped student
+    assert room.rev == rev
+
+    # Next round: late joiner participates normally.
+    room.next_round("第2問")
+    room.answer("late_m", "ok")
+    room.answer(a, "unsure")
+    room.end()
+
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    assert summary["totalJoined"] == 3
+    assert summary["roundCount"] == 2
+    assert [r["answered"] for r in summary["rounds"]] == [2, 2]
+    by_name = {s["name"]: s["choices"] for s in summary["students"]}
+    assert by_name["遅刻M"] == [None, "ok"]
+
+
+def test_host_removal_before_after_answering_matching_and_ending() -> None:
+    room = make_room()
+    a, b, c, d = join(room, 4)
+    room.start("第1問")
+    room.answer(a, "ok")
+    room.answer(b, "help")
+    room.answer(c, "unsure")
+
+    # 1. Remove before answering (d): unanswered shrinks, answered unchanged.
+    room.remove_participant(room.participants[d].public_id)
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"], tv["unansweredNames"]) == (3, 3, [])
+
+    # 2. Remove after answering while ANSWERING (c): both joined and answered shrink.
+    room.remove_participant(room.participants[c].public_id)
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"]) == (2, 2)
+    assert tv["unsureNames"] == []
+
+    # 3. Match a & b, then remove b while MATCHED: current-round answer removed,
+    #    formed group snapshot stays, and archive counts only remaining answers.
+    room.match()
+    room.remove_participant(room.participants[b].public_id)
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"]) == (1, 1)
+    assert tv["helpNames"] == []
+    assert len(tv["groups"]) == 1
+
+    # Archive round 1 (a answered ok), start round 2, then remove a after ENDED.
+    room.next_round("第2問")
+    room.admit("new_e", "生徒E")
+    room.connect("new_e")
+    room.answer("new_e", "ok")
+    room.end()
+    room.remove_participant(room.participants[a].public_id)
+
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    # Both a (archived in round 1, later removed) and new_e (active) are counted so
+    # totalJoined never drops below len(students) or any round's answered count.
+    assert summary["totalJoined"] == 2
+    assert len(summary["students"]) == 2
+    assert all(summary["totalJoined"] >= r["answered"] for r in summary["rounds"])
+
+
+def test_open_recheck_handles_removed_students_after_ended() -> None:
+    room = make_room()
+    room.set_recheck(True)
+    a, b = join(room, 2)
+    room.start("第1問")
+    room.answer(a, "help")
+    room.answer(b, "ok")
+    room.match()
+    room.end()
+
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    assert summary["openRecheck"] == {"title": "第1問", "asked": 2, "answered": 0}
+
+    # Removing a before they submit recheck reduces asked so openRecheck can finish.
+    room.remove_participant(room.participants[a].public_id)
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    assert summary["openRecheck"] == {"title": "第1問", "asked": 1, "answered": 0}
+
+    # b submits recheck, then is removed: already-submitted recheck stays counted.
+    room.recheck(b, "ok")
+    room.remove_participant(room.participants[b].public_id)
+    summary = teacher_view(room)["summary"]
+    assert summary is not None
+    assert summary["openRecheck"] == {"title": "第1問", "asked": 1, "answered": 1}
+    assert summary["totalJoined"] == 2
+
+
+def test_mid_round_disconnect_preserves_stats() -> None:
+    room = make_room()
+    a, b = join(room, 2)
+    room.start("第1問")
+    room.answer(a, "ok")
+    room.disconnect(a)
+    room.disconnect(b)
+    tv = teacher_view(room)
+    assert (tv["totalJoined"], tv["totalAnswered"]) == (2, 1)
+    assert tv["okNames"] == ["生徒0"]
+    assert tv["unansweredNames"] == ["生徒1"]
+    assert all(not p["online"] for p in tv["participants"])
 
 
 def test_store_ttl_sweep_and_room_cap() -> None:

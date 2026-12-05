@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from django.http import HttpRequest, JsonResponse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from .hub import hub
 from .protocol import (
@@ -53,7 +53,7 @@ def _notify_expired() -> None:
         hub.closed(room.code)
 
 
-@require_GET
+@require_safe
 async def health(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"ok": True})
 

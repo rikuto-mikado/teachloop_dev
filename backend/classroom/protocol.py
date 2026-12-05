@@ -27,6 +27,13 @@ HELP_CALL_BURST = 4  # 先生をよぶ toggles …
 HELP_CALL_BURST_SECONDS = 10.0  # … per this window, per connection
 RECHECK_BURST = 6  # もう一回チェック changes …
 RECHECK_BURST_SECONDS = 10.0  # … per this window, per connection
+GROUP_CHECK_BURST = 6  # 教え合い完了 check-offs / undos …
+GROUP_CHECK_BURST_SECONDS = 10.0  # … per this window, per connection
+SQUAD_BURST = 8  # おたすけ隊 joins / responses / peer calls …
+SQUAD_BURST_SECONDS = 10.0  # … per this window, per connection
+# おたすけ隊: how long an offer waits for the helper's answer before it moves on. A group
+# has at most one helper at a time (one open offer, or one visiting helper).
+HELPER_OFFER_SECONDS = 15
 MATCH_BURST = 4  # matchings (incl. 組み直す) …
 MATCH_BURST_SECONDS = 10.0  # … per this window, per room (avoid-repeat search is costly)
 ROOM_TTL_SECONDS = 12 * 60 * 60
@@ -45,6 +52,10 @@ CHOICES: tuple[Choice, ...] = ("ok", "unsure", "help")
 Role = Literal["teach", "learn", "share"]
 GroupType = Literal["teach_pair", "share", "all_help"]
 ClientRole = Literal["host", "student"]
+# おたすけ隊, from the helper's side: off = not in the squad.
+SquadStatus = Literal["off", "standby", "offered", "helping"]
+# おたすけ隊, from the requesting group's side.
+PeerHelpStatus = Literal["searching", "waiting", "helping"]
 
 
 class ErrorCode(StrEnum):
@@ -102,18 +113,25 @@ class ChatMessageView(TypedDict):
     fromTeacher: bool
     mine: bool  # always False in teacher views
     deleted: bool
+    fromHelper: bool  # written by a visiting おたすけ隊 helper (not a group member)
 
 
 class Partner(TypedDict):
     name: str
     role: Role
+    checked: bool  # 教え合い完了: this partner has checked off
 
 
 class MatchInfo(TypedDict):
     groupNo: int
     groupType: GroupType
     myRole: Role
+    # 教え合い完了 is unanimous: done once every member still in the room has checked off
+    # (latched: it never goes back). See SPEC.md §5.1 "Group done".
     done: bool
+    myChecked: bool  # this student has checked off
+    checkedCount: int  # members still in the room who have checked off (incl. me)
+    memberCount: int  # members still in the room (removed students drop out)
     partners: list[Partner]
     # Group chat for this group; None when chat is off or the student has no partner.
     chat: list[ChatMessageView] | None
@@ -121,6 +139,55 @@ class MatchInfo(TypedDict):
     helpCalledAt: int | None
     # Place in the teacher's queue (1 = the teacher comes here next); None = no call.
     helpOrder: int | None
+    # おたすけ隊: this group's request for a peer helper; None = no request, no visit.
+    peerHelp: PeerHelpView | None
+    # おたすけ隊 helpers on standby and online right now (0 when the squad is off).
+    squadStandby: int
+
+
+class PeerHelpView(TypedDict):
+    """おたすけ隊 for a group that asked for help (overlay: the helper stays in their group).
+
+    - searching: an offer is out to one helper (who has HELPER_OFFER_SECONDS to answer);
+    - waiting: nobody is free right now: the next free helper is asked automatically;
+    - helping: a helper accepted and is with the group.
+    """
+
+    status: PeerHelpStatus
+    requestedAt: int  # epoch ms: when the group asked (the queue is oldest first)
+    helperName: str | None  # only while helping
+    since: int | None  # epoch ms the helper accepted; only while helping
+
+
+class SquadOffer(TypedDict):
+    groupNo: int
+    groupType: GroupType
+    expiresAt: int  # epoch ms (server clock)
+    durationSec: int
+
+
+class SquadMember(TypedDict):
+    name: str
+    role: Role
+
+
+class SquadVisit(TypedDict):
+    groupNo: int
+    groupType: GroupType
+    since: int  # epoch ms
+    members: list[SquadMember]
+    # The visited group's chat; None when chat is off (or the group has one member).
+    chat: list[ChatMessageView] | None
+
+
+class SquadView(TypedDict):
+    """おたすけ隊 from the helper's side. Offered once the student's own group is done."""
+
+    status: SquadStatus
+    # The last offer ran out without an answer (the helper left standby); cleared on rejoin.
+    missed: bool
+    offer: SquadOffer | None  # only while offered
+    visit: SquadVisit | None  # only while helping
 
 
 class TimerView(TypedDict):
@@ -176,6 +243,8 @@ class StudentView(TypedDict):
     chatEnabled: bool
     soundEnabled: bool  # the teacher allows sound effects on students' devices
     recheckEnabled: bool  # もう一回チェック is on for this room
+    helpCallEnabled: bool  # 先生をよぶ is on for this room
+    helperSquadEnabled: bool  # おたすけ隊 is on for this room
     isRegistered: bool
     myName: str
     totalJoined: int
@@ -187,6 +256,9 @@ class StudentView(TypedDict):
     matchInfo: MatchInfo | None
     timer: TimerView | None  # only while MATCHED
     record: list[RecordRow] | None  # only while ENDED: this student's own answers
+    # おたすけ隊: MATCHED, squad on, and this student's own group is done; else None.
+    squad: SquadView | None
+    helpedCount: int  # groups this student went to help as おたすけ隊 (this session)
 
 
 class ParticipantView(TypedDict):
@@ -198,16 +270,23 @@ class ParticipantView(TypedDict):
 class GroupMemberView(TypedDict):
     name: str
     role: Role
+    checked: bool  # 教え合い完了: this member has checked off
     recheck: Choice | None  # もう一回チェック answer; None = not (yet) answered
+    # おたすけ隊 (this member is still in this group; helping is an overlay elsewhere).
+    squad: SquadStatus
+    visitingGroupNo: int | None  # the group they are helping (only while helping)
 
 
 class GroupView(TypedDict):
     groupNo: int
     groupType: GroupType
-    done: bool
+    done: bool  # every member still in the room checked off (latched)
+    checkedCount: int  # members still in the room who have checked off
+    memberCount: int  # members still in the room (removed students drop out)
     members: list[GroupMemberView]
     messageCount: int
     helpCalledAt: int | None  # 先生をよぶ (epoch ms); None = no open call
+    peerHelp: PeerHelpView | None  # おたすけ隊 request / visit; None = neither
 
 
 class RoundSummary(TypedDict):
@@ -268,6 +347,8 @@ class TeacherView(TypedDict):
     groupSize: int | None  # None = automatic (pairs / trios, the prototype's algorithm)
     avoidRepeat: bool  # prefer partners students have not worked with yet this session
     recheckEnabled: bool
+    helpCallEnabled: bool
+    helperSquadEnabled: bool
     soundEnabled: bool
     timerSettings: TimerSettings
     timer: TimerView | None
