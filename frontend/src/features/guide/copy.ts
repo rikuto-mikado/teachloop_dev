@@ -5,7 +5,7 @@ import { guideCopyEn } from './copy.en';
 import type { ShotName } from './shots';
 
 /**
- * The visual guide (unlisted page + A4 PDF). Japanese is the source; `copy.en.ts` mirrors
+ * The visual guide (public page + A4 PDF). Japanese is the source; `copy.en.ts` mirrors
  * it block by block (same chapters, figures and callouts — checked by `GuidePage.test.tsx`).
  */
 
@@ -30,7 +30,8 @@ export interface GuideChapter {
   id: string;
   kicker: string;
   title: string;
-  lead: string;
+  /** Optional: a chapter whose heading says it all (Q&A) goes straight to its blocks. */
+  lead?: string;
   blocks: readonly GuideBlock[];
 }
 
@@ -533,7 +534,6 @@ const chaptersJa: readonly GuideChapter[] = [
     id: 'faq',
     kicker: 'よくある質問',
     title: 'Q&A',
-    lead: '先生や学校の情報担当の方からよくいただく質問です。',
     blocks: [
       {
         kind: 'faq',
@@ -581,6 +581,8 @@ const guideCopyJa = {
   pinsAria: (n: number) => `図中の番号${n}か所の説明`,
   tipLabel: { tip: 'ヒント', note: 'ポイント' },
   backToTop: 'ページの先頭へ',
+  /** Header pill to the developer & architecture guide. */
+  forDevelopers: '開発者向け',
   footer: 'TeachLoop 使い方ガイド',
   printCover: '先生・学校向け 使い方ガイド',
   printToc: 'このガイドの内容',

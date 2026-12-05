@@ -95,7 +95,7 @@ export const SHOTS: Record<Lang, Record<ShotName, ShotMeta>> = {
       kind: 'phone',
       w: 375,
       h: 812,
-      pins: { code: [36.7, 48, 11.4, 7.9], scan: [10.7, 66.2, 78.7, 6.9] },
+      pins: { code: [36.7, 47.9, 11.4, 7.9], scan: [10.7, 66.1, 78.7, 6.9] },
     },
     landing: {
       kind: 'desktop',
@@ -141,7 +141,7 @@ export const SHOTS: Record<Lang, Record<ShotName, ShotMeta>> = {
       kind: 'phone',
       w: 375,
       h: 812,
-      pins: { name: [10.7, 59.2, 78.7, 6.9], enter: [10.7, 71.2, 78.7, 6.9] },
+      pins: { name: [10.7, 59.1, 78.7, 6.9], enter: [10.7, 71.2, 78.7, 6.9] },
     },
     offer: {
       kind: 'phone',
@@ -225,7 +225,7 @@ export const SHOTS: Record<Lang, Record<ShotName, ShotMeta>> = {
       kind: 'phone',
       w: 375,
       h: 812,
-      pins: { code: [36.7, 48, 11.4, 7.9], scan: [10.7, 66.2, 78.7, 6.9] },
+      pins: { code: [36.7, 47.9, 11.4, 7.9], scan: [10.7, 66.1, 78.7, 6.9] },
     },
     landing: {
       kind: 'desktop',
@@ -271,7 +271,7 @@ export const SHOTS: Record<Lang, Record<ShotName, ShotMeta>> = {
       kind: 'phone',
       w: 375,
       h: 812,
-      pins: { name: [10.7, 59.2, 78.7, 6.9], enter: [10.7, 71.2, 78.7, 6.9] },
+      pins: { name: [10.7, 59.1, 78.7, 6.9], enter: [10.7, 71.2, 78.7, 6.9] },
     },
     offer: {
       kind: 'phone',

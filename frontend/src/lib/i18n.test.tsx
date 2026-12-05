@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { chatCopy } from '@/components/chat/chat-copy';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { guideCopy } from '@/features/guide/copy';
+import { devGuideCopy } from '@/features/guide/dev/copy';
 import { hostCopy, statusLabel } from '@/features/host/copy';
 import { joinCopy } from '@/features/join/copy';
 import { landingCopy } from '@/features/landing/copy';
@@ -31,6 +32,7 @@ const ALL = {
   landingCopy,
   joinCopy,
   guideCopy,
+  devGuideCopy,
 };
 
 describe('i18n', () => {

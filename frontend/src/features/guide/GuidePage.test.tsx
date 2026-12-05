@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '@/lib/i18n';
 import { guideCopy, type GuideBlock, type GuideChapter } from './copy';
 import { GuidePage } from './GuidePage';
-import { GUIDE_PATH, GUIDE_SLUG, PDF_FILE, pdfUrl } from './guideConfig';
+import { DEV_GUIDE_PATH, GUIDE_PATH, PDF_FILE, pdfUrl, shotUrl } from './guideConfig';
 import { figureNumbers, shotsUsed } from './logic';
 import { SHOTS } from './shots';
 
@@ -84,39 +85,45 @@ describe('guide content', () => {
     );
     for (const lang of ['ja', 'en'] as const) {
       for (const shot of Object.keys(SHOTS[lang])) {
-        expect(files.has(`/guide/${GUIDE_SLUG}/${lang}/${shot}.webp`), shot).toBe(true);
+        expect(files.has(shotUrl(lang, shot)), shot).toBe(true);
       }
       expect(files.has(pdfUrl(lang)), PDF_FILE[lang]).toBe(true);
     }
   });
 
-  it('is linked from nowhere else in the app', () => {
+  it('lives at the public /guide and is addressed only through GUIDE_PATH', () => {
+    expect(GUIDE_PATH).toBe('/guide');
     const sources = import.meta.glob<string>('/src/**/*.{ts,tsx}', {
       query: '?raw',
       import: 'default',
       eager: true,
     });
-    const mentions = Object.entries(sources)
-      .filter(([, text]) => text.includes(GUIDE_SLUG) || /[\x27"`]\/guide\//.test(text))
+    // App.tsx and the landing footer use GUIDE_PATH, so moving it again is a one-line change.
+    const spelled = Object.entries(sources)
+      .filter(([, text]) => /[\x27"]\/guide[\x27"/]/.test(text))
       .map(([path]) => path)
       .filter((path) => !path.startsWith('/src/features/guide/'));
-    // App.tsx routes to it through GUIDE_PATH without spelling the address.
-    expect(mentions).toEqual([]);
-    expect(GUIDE_PATH).toBe(`/guide/${GUIDE_SLUG}`);
+    expect(spelled).toEqual([]);
   });
 });
 
+/** The guide's header links (home, developer guide) need a router. */
+function renderGuide() {
+  return render(
+    <MemoryRouter initialEntries={[GUIDE_PATH]}>
+      <GuidePage />
+    </MemoryRouter>,
+  );
+}
+
 describe('GuidePage', () => {
-  it('asks search engines to stay away only while it is open', () => {
-    const view = render(<GuidePage />);
-    const meta = document.head.querySelector('meta[name="robots"]');
-    expect(meta?.getAttribute('content')).toBe('noindex, nofollow');
-    view.unmount();
+  it('is open to search engines (no robots meta)', () => {
+    renderGuide();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 
   it('downloads the PDF of the language on screen', () => {
-    render(<GuidePage />);
+    renderGuide();
     const ja = screen.getAllByRole('link', { name: /PDFをダウンロード|PDF/ })[0];
     expect(ja?.getAttribute('href')).toBe(pdfUrl('ja'));
     expect(ja?.getAttribute('download')).toBe('TeachLoop-Guide-JA.pdf');
@@ -128,11 +135,25 @@ describe('GuidePage', () => {
   });
 
   it('lists every chapter in the contents and gives each a heading', () => {
-    render(<GuidePage />);
+    renderGuide();
     const toc = screen.getAllByRole('navigation', { name: 'ガイドの目次' })[0];
     expect(toc?.querySelectorAll('a[href^="#"]')).toHaveLength(guideCopy.chapters.length);
     for (const chapter of guideCopy.chapters) {
       expect(screen.getByRole('heading', { level: 2, name: chapter.title })).toBeInTheDocument();
     }
+  });
+
+  it('goes home from the logo and offers the developer guide in the header', () => {
+    renderGuide();
+    const header = screen.getAllByRole('banner')[0];
+    if (!header) throw new Error('no header');
+    expect(header.querySelector('a[aria-label="TeachLoop トップへ"]')).toHaveAttribute('href', '/');
+    const dev = screen.getByRole('link', { name: '開発者向け' });
+    expect(dev).toHaveAttribute('href', DEV_GUIDE_PATH);
+    act(() => setLang('en', false));
+    expect(screen.getByRole('link', { name: 'For developers' })).toHaveAttribute(
+      'href',
+      DEV_GUIDE_PATH,
+    );
   });
 });

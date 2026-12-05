@@ -1,15 +1,5 @@
-import { useEffect, useState } from 'react';
-
-/** Ask search engines not to index or follow the page while it is mounted. */
-export function useNoIndex(): void {
-  useEffect(() => {
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex, nofollow';
-    document.head.appendChild(meta);
-    return () => meta.remove();
-  }, []);
-}
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 
 /**
  * Printing (or "Save as PDF") from the browser: always the light theme on white paper, and
@@ -65,4 +55,35 @@ export function useActiveSection(ids: readonly string[]): string {
     };
   }, [key]);
   return active;
+}
+
+/**
+ * Entering a guide (user ⇄ developer, back or forward through history, or from home) always
+ * starts at the top: otherwise the router keeps the previous page's offset and the browser
+ * restores an old one on back/forward, dropping the reader mid-chapter. Runs before paint,
+ * with no smooth scroll. Moves inside the page (the contents' `#chapter` links) are left to
+ * the browser; a direct link to a chapter lands on it (the browser can't, as the page loads
+ * lazily).
+ */
+export function useScrollToTopOnEnter(): void {
+  const { pathname, hash } = useLocation();
+  const entered = useRef<string | null>(null);
+
+  // Only while a guide is open: the rest of the app keeps the browser's own restoration.
+  useEffect(() => {
+    const { history } = window;
+    const saved = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => {
+      history.scrollRestoration = saved;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (entered.current === pathname) return;
+    entered.current = pathname;
+    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname, hash]);
 }

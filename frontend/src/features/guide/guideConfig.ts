@@ -1,15 +1,10 @@
 import type { Lang } from '@/lib/i18n';
 
-/**
- * The visual guide lives at an unlisted URL: nothing in the app links to it, the page asks
- * search engines not to index it (and the static host sends `X-Robots-Tag` for `/guide/*`).
- * The slug only keeps it out of guesswork; it is not a secret.
- */
-export const GUIDE_SLUG = 'handbook-7q3m9x';
-export const GUIDE_PATH = `/guide/${GUIDE_SLUG}`;
+/** The public visual guide for teachers and schools (linked from the landing footer). */
+export const GUIDE_PATH = '/guide';
 
-/** Screenshots and PDFs: static files under `public/`, never in the JS bundle. */
-const ASSETS = `/guide/${GUIDE_SLUG}`;
+/** Screenshots and PDFs: static files under `public/guide/`, never in the JS bundle. */
+const ASSETS = GUIDE_PATH;
 
 export function shotUrl(lang: Lang, name: string): string {
   return `${ASSETS}/${lang}/${name}.webp`;
@@ -22,4 +17,16 @@ export const PDF_FILE: Record<Lang, string> = {
 
 export function pdfUrl(lang: Lang): string {
   return `${ASSETS}/${PDF_FILE[lang]}`;
+}
+
+/** The developer & architecture guide: a sub-page of the guide, with its own PDFs. */
+export const DEV_GUIDE_PATH = `${GUIDE_PATH}/dev`;
+
+export const DEV_PDF_FILE: Record<Lang, string> = {
+  ja: 'TeachLoop-Architecture-JA.pdf',
+  en: 'TeachLoop-Architecture-EN.pdf',
+};
+
+export function devPdfUrl(lang: Lang): string {
+  return `${ASSETS}/${DEV_PDF_FILE[lang]}`;
 }

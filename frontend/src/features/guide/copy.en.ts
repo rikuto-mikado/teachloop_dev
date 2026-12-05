@@ -504,7 +504,6 @@ const chaptersEn: readonly GuideChapter[] = [
     id: 'faq',
     kicker: 'FAQ',
     title: 'Questions and answers',
-    lead: 'Questions teachers and school IT staff often ask.',
     blocks: [
       {
         kind: 'faq',
@@ -552,6 +551,7 @@ export const guideCopyEn: GuideCopy = {
   pinsAria: (n: number) => `What the ${n} numbered marks show`,
   tipLabel: { tip: 'Tip', note: 'Good to know' },
   backToTop: 'Back to top',
+  forDevelopers: 'For developers',
   footer: 'TeachLoop Guide',
   printCover: 'A guide for teachers and schools',
   printToc: 'In this guide',
