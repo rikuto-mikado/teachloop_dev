@@ -70,10 +70,14 @@ export function LobbyPanel({
           </Button>
         </div>
         {/* The room code must stay readable: on the narrowest phones (< 360px) the QR button
-            goes under it instead of covering its last digits. */}
-        <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-1.5 max-[359px]:pl-1.5 sm:ml-auto sm:w-auto">
-          <div className="min-w-0 flex-1 leading-tight max-[359px]:px-2 max-[359px]:pt-0.5">
-            <span className="block truncate text-[11px] font-bold text-muted">
+            goes under it instead of covering its last digits. Other phones: the code column
+            never shrinks below the code (its label, sized 0, takes no say in the width), so
+            a long button label (EN「Show QR code」at 360px) wraps to the next row rather
+            than overlapping the code; the column's huge grow keeps the button at its size, and
+            the inset sits on the column so a wrapped button has even sides. */}
+        <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-1.5 max-sm:flex-wrap max-sm:gap-y-1.5 max-sm:pl-1.5 sm:ml-auto sm:w-auto">
+          <div className="min-w-0 flex-1 leading-tight max-[359px]:pt-0.5 max-[359px]:pr-2 max-sm:flex-[999_0_auto] max-sm:pl-2">
+            <span className="block truncate text-[11px] font-bold text-muted max-sm:w-0 max-sm:min-w-full">
               {c.howToJoin}
               {commonCopy.sep}
               {c.joinAt(host)}
@@ -84,7 +88,7 @@ export function LobbyPanel({
           </div>
           <Button
             variant={empty ? 'primary' : 'secondary'}
-            className="shrink-0"
+            className="shrink-0 max-sm:grow"
             onClick={onShowQr}
             icon={<Glyph name="phoneQr" className="size-5" />}
           >

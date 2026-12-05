@@ -75,7 +75,9 @@ export function SessionSummary({
           <Glyph name="chart" className="size-6 text-brand" />
           {c.title}
         </SectionTitle>
-        <div className="grid w-full grid-cols-1 gap-2 min-[370px]:grid-cols-2 sm:flex sm:w-auto print:hidden">
+        {/* Phones: side by side only when both labels fit (430 px), otherwise stacked full
+            width. Two forced columns from 370 px squeezed the labels out of their buttons. */}
+        <div className="flex w-full flex-wrap gap-2 *:flex-[1_1_auto] sm:w-auto sm:*:flex-none print:hidden">
           <Button
             size="sm"
             variant="secondary"

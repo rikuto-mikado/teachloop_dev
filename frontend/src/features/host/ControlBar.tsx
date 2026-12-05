@@ -132,6 +132,9 @@ export function ControlBar({
             aria-disabled={blocked || undefined}
             title={blocked ? c.ctaBlocked : undefined}
             className={cn(
+              // A 360 px phone is too narrow for 「授業スタート（第1問を開始）」 at xl padding:
+              // tighter sides, and a second line rather than spilling past the button's edge.
+              'max-sm:px-4 max-sm:leading-snug max-sm:whitespace-normal',
               '@3xl:min-w-80',
               !needsTitle && '@3xl:min-w-96',
               blocked && 'opacity-55 saturate-50 hover:opacity-70 active:scale-100',
