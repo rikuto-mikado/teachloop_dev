@@ -1,8 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '@/lib/i18n';
+import { PHONE_QUERY } from '@/lib/useMediaQuery';
 import { GuidePage } from '../GuidePage';
 import { DEV_GUIDE_PATH, DEV_PDF_FILE, devPdfUrl, GUIDE_PATH } from '../guideConfig';
 import { devGuideCopy, type DevBlock, type DevChapter } from './copy';
@@ -18,7 +19,7 @@ function chaptersIn(lang: 'ja' | 'en'): readonly DevChapter[] {
 function skeleton(block: DevBlock): unknown {
   switch (block.kind) {
     case 'diagram':
-      return ['diagram', block.diagram];
+      return ['diagram', block.diagram, block.portraitCaption !== undefined];
     case 'cards':
       return ['cards', block.items.map((i) => i.icon)];
     case 'steps':
@@ -166,5 +167,68 @@ describe('DevGuidePage', () => {
     expect(window.history.scrollRestoration).toBe('manual');
     view.unmount();
     expect(window.history.scrollRestoration).toBe('auto');
+  });
+});
+
+/** jsdom has no layout: make every width query answer like a portrait phone. */
+function asPhone() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === PHONE_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+}
+
+describe('DevGuidePage on phones', () => {
+  it('draws every diagram in its portrait layout, under the same accessible name', () => {
+    asPhone();
+    renderAt(DEV_GUIDE_PATH);
+    const d = devGuideCopy.diagrams;
+    for (const title of [d.system.title, d.modules.title, d.lifecycle.title, d.security.title]) {
+      const img = screen.getByRole('img', { name: new RegExp(title) });
+      expect(img.getAttribute('viewBox')).toMatch(/^0 0 340 /);
+    }
+  });
+
+  it('describes a stacked diagram without left and right', () => {
+    asPhone();
+    renderAt(DEV_GUIDE_PATH);
+    const block = devGuideCopy.chapters
+      .flatMap((ch) => ch.blocks)
+      .find((b) => b.kind === 'diagram' && b.portraitCaption !== undefined);
+    if (block?.kind !== 'diagram' || !block.portraitCaption) throw new Error('no portrait caption');
+    expect(screen.getByText(block.portraitCaption)).toBeInTheDocument();
+    expect(screen.queryByText(block.caption)).toBeNull();
+  });
+
+  it('opens the full wide diagram in the zoom viewer', async () => {
+    asPhone();
+    renderAt(DEV_GUIDE_PATH);
+    await userEvent.click(screen.getByRole('button', { name: '図1の全体図を拡大して見る' }));
+    const dialog = screen.getByRole('dialog');
+    const wide = within(dialog).getByRole('img', {
+      name: new RegExp(devGuideCopy.diagrams.system.title),
+    });
+    expect(wide.getAttribute('viewBox')).toBe('0 0 1000 600');
+  });
+});
+
+describe('DevGuidePage commands', () => {
+  it('copies a command with one tap and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    renderAt(DEV_GUIDE_PATH);
+    const code = devGuideCopy.chapters.flatMap((ch) => ch.blocks).find((b) => b.kind === 'code');
+    const cmd = code?.kind === 'code' ? code.groups[0]?.lines[0]?.cmd : undefined;
+    if (!cmd) throw new Error('no command');
+    await userEvent.click(screen.getByRole('button', { name: devGuideCopy.copyCommand(cmd) }));
+    expect(writeText).toHaveBeenCalledWith(cmd);
+    await waitFor(() => expect(screen.getByText(devGuideCopy.copied)).toBeInTheDocument());
   });
 });

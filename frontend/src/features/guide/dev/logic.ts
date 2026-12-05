@@ -1,4 +1,12 @@
-import type { DevChapter } from './copy';
+import type { DevChapter, DiagramName } from './copy';
+
+/** The wide layouts' viewBox sizes (the zoom viewer fits them by aspect ratio). */
+export const WIDE_SIZE: Record<DiagramName, { w: number; h: number }> = {
+  system: { w: 1000, h: 600 },
+  modules: { w: 1000, h: 530 },
+  lifecycle: { w: 1000, h: 610 },
+  security: { w: 1000, h: 590 },
+};
 
 /**
  * For each chapter, for each block: the number its diagram gets (diagrams are numbered

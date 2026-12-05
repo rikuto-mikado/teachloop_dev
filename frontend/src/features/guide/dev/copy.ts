@@ -34,7 +34,13 @@ export type DevBlock =
   | { kind: 'steps'; items: readonly { title: string; body: string }[] }
   | { kind: 'cards'; items: readonly { icon: DevIcon; title: string; body: string }[] }
   | { kind: 'tip'; tone: 'tip' | 'note'; title: string; body: string }
-  | { kind: 'diagram'; diagram: DiagramName; caption: string }
+  | {
+      kind: 'diagram';
+      diagram: DiagramName;
+      caption: string;
+      /** When the caption points left/right: the phone layout stacks top to bottom. */
+      portraitCaption?: string;
+    }
   | {
       kind: 'code';
       groups: readonly { title: string; lines: readonly { cmd: string; note: string }[] }[];
@@ -140,6 +146,8 @@ const chaptersJa: readonly DevChapter[] = [
         diagram: 'modules',
         caption:
           '左が backend/classroom/、右が frontend/src/。中央の線は通信、いちばん下は型の1対1の対応です。',
+        portraitCaption:
+          '上が backend/classroom/、下が frontend/src/。間の矢印は通信、いちばん下は型の1対1の対応です。',
       },
       {
         kind: 'cards',
@@ -462,7 +470,10 @@ const devGuideCopyJa = {
   chapterNo: (n: number) => `${n}章`,
   figureNo: (n: number) => `図${n}`,
   tipLabel: { tip: 'ヒント', note: 'ポイント' },
-  scrollHint: '横にスクロールできます',
+  expandDiagram: '全体図を拡大',
+  expandDiagramAria: (n: number) => `図${n}の全体図を拡大して見る`,
+  copyCommand: (cmd: string) => `${cmd} をコピー`,
+  copied: 'コピーしました',
   backToTop: 'ページの先頭へ',
   userGuide: '使い方ガイド',
   footer: 'TeachLoop 開発者ガイド',

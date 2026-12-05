@@ -95,6 +95,8 @@ const chaptersEn: readonly DevChapter[] = [
         diagram: 'modules',
         caption:
           'Left: backend/classroom/. Right: frontend/src/. The middle lines are connections; the bottom row is the one-to-one type mirror.',
+        portraitCaption:
+          'Top: backend/classroom/. Below it: frontend/src/. The arrows between them are connections; the bottom pair is the one-to-one type mirror.',
       },
       {
         kind: 'cards',
@@ -294,7 +296,10 @@ export const devGuideCopyEn: DevGuideCopy = {
   chapterNo: (n: number) => `Chapter ${n}`,
   figureNo: (n: number) => `Fig. ${n}`,
   tipLabel: { tip: 'Tip', note: 'Note' },
-  scrollHint: 'Scroll sideways',
+  expandDiagram: 'View full diagram',
+  expandDiagramAria: (n: number) => `View Fig. ${n} full size`,
+  copyCommand: (cmd: string) => `Copy ${cmd}`,
+  copied: 'Copied',
   backToTop: 'Back to top',
   userGuide: 'User Guide',
   footer: 'TeachLoop Developer Guide',

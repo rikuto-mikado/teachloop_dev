@@ -66,7 +66,7 @@ export function DiagramSvg({
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-labelledby={`${prefix}-t ${prefix}-d`}
-      className="block h-auto w-full min-w-[680px] font-sans select-none sm:min-w-0 print:min-w-0"
+      className="block h-auto w-full font-sans select-none"
     >
       <title id={`${prefix}-t`}>{title}</title>
       <desc id={`${prefix}-d`}>{desc}</desc>
@@ -234,6 +234,7 @@ export function Label({
   weight = 700,
   tone = 'muted',
   mono = false,
+  rotate,
 }: {
   x: number;
   y: number;
@@ -243,6 +244,8 @@ export function Label({
   weight?: number;
   tone?: 'ink' | 'ink2' | 'muted' | 'brand' | 'mint';
   mono?: boolean;
+  /** Degrees about (x, y): -90 runs a label up a vertical line. */
+  rotate?: number;
 }) {
   const fill = {
     ink: 'fill-ink',
@@ -258,6 +261,8 @@ export function Label({
       textAnchor={anchor}
       fontSize={size}
       fontWeight={weight}
+      transform={rotate ? `rotate(${rotate} ${x} ${y})` : undefined}
+      dominantBaseline={rotate ? 'central' : undefined}
       paintOrder="stroke"
       strokeWidth={5}
       strokeLinejoin="round"
@@ -265,5 +270,31 @@ export function Label({
     >
       {children}
     </text>
+  );
+}
+
+/** A check mark inside a member circle. */
+export function Check({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <path
+      d={`M${cx - 8} ${cy} l5.5 5.5 l10.5 -11`}
+      fill="none"
+      strokeWidth={3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="stroke-mint-ink"
+    />
+  );
+}
+
+/** A lane's heading: a brand bar and a title. */
+export function LaneTitle({ y, children }: { y: number; children: string }) {
+  return (
+    <g>
+      <rect x={20} y={y} width={4} height={26} rx={2} className="fill-brand" />
+      <text x={34} y={y + 19} fontSize={15} fontWeight={800} className="fill-ink">
+        {children}
+      </text>
+    </g>
   );
 }

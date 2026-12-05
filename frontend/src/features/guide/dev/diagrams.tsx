@@ -1,12 +1,23 @@
 import { devGuideCopy, type DiagramName } from './copy';
-import { Arrow, Box, DiagramSvg, Label } from './diagramKit';
+import { Arrow, Box, Check, DiagramSvg, Label, LaneTitle } from './diagramKit';
+import { PortraitDiagram } from './diagramsPortrait';
+import { WIDE_SIZE } from './logic';
 
 /**
- * The developer guide's four architecture diagrams, drawn in a 1000-unit-wide viewBox.
- * File, function and status names are code and stay as they are; every other word comes
- * from the copy (JA/EN).
+ * The developer guide's four architecture diagrams. `wide` (desktop, tablet, paper, the
+ * zoom viewer) is drawn in a 1000-unit viewBox; `portrait` is the same content re-composed
+ * top to bottom in 340 units for phones, so labels stay at about their real size instead of
+ * shrinking to a third. File, function and status names are code and stay as they are;
+ * every other word comes from the copy (JA/EN).
  */
-export function Diagram({ name }: { name: DiagramName }) {
+export function Diagram({
+  name,
+  layout = 'wide',
+}: {
+  name: DiagramName;
+  layout?: 'wide' | 'portrait';
+}) {
+  if (layout === 'portrait') return <PortraitDiagram name={name} />;
   switch (name) {
     case 'system':
       return <SystemDiagram />;
@@ -24,7 +35,12 @@ export function Diagram({ name }: { name: DiagramName }) {
 function SystemDiagram() {
   const c = devGuideCopy.diagrams.system;
   return (
-    <DiagramSvg width={1000} height={600} title={c.title} desc={c.desc}>
+    <DiagramSvg
+      width={WIDE_SIZE.system.w}
+      height={WIDE_SIZE.system.h}
+      title={c.title}
+      desc={c.desc}
+    >
       {/* Browser */}
       <rect
         x={16}
@@ -223,7 +239,12 @@ function ModulesDiagram() {
     />
   );
   return (
-    <DiagramSvg width={1000} height={530} title={c.title} desc={c.desc}>
+    <DiagramSvg
+      width={WIDE_SIZE.modules.w}
+      height={WIDE_SIZE.modules.h}
+      title={c.title}
+      desc={c.desc}
+    >
       <text x={20} y={34} fontSize={17} fontWeight={800} className="fill-ink font-mono">
         backend/classroom/
       </text>
@@ -350,24 +371,15 @@ const STATES = [
   { key: 'ENDED', x: 830, tone: 'muted' },
 ] as const;
 
-/** A check mark inside a member circle. */
-function Check({ cx, cy }: { cx: number; cy: number }) {
-  return (
-    <path
-      d={`M${cx - 8} ${cy} l5.5 5.5 l10.5 -11`}
-      fill="none"
-      strokeWidth={3}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="stroke-mint-ink"
-    />
-  );
-}
-
 function LifecycleDiagram() {
   const c = devGuideCopy.diagrams.lifecycle;
   return (
-    <DiagramSvg width={1000} height={610} title={c.title} desc={c.desc}>
+    <DiagramSvg
+      width={WIDE_SIZE.lifecycle.w}
+      height={WIDE_SIZE.lifecycle.h}
+      title={c.title}
+      desc={c.desc}
+    >
       {STATES.map((st) => (
         <Box
           key={st.key}
@@ -572,17 +584,6 @@ function LifecycleDiagram() {
 
 // ---------------------------------------------------------------------------- 4. security
 
-function LaneTitle({ y, children }: { y: number; children: string }) {
-  return (
-    <g>
-      <rect x={20} y={y} width={4} height={26} rx={2} className="fill-brand" />
-      <text x={34} y={y + 19} fontSize={15} fontWeight={800} className="fill-ink">
-        {children}
-      </text>
-    </g>
-  );
-}
-
 /** A pipeline stage: a chevron (the first one has a flat back). */
 function chevron(x: number, y: number, w: number, h: number, first: boolean): string {
   const n = 14;
@@ -596,7 +597,12 @@ function SecurityDiagram() {
   const stageH = 124;
   const milestoneX = [250, 480, 710, 920];
   return (
-    <DiagramSvg width={1000} height={590} title={c.title} desc={c.desc}>
+    <DiagramSvg
+      width={WIDE_SIZE.security.w}
+      height={WIDE_SIZE.security.h}
+      title={c.title}
+      desc={c.desc}
+    >
       {/* 1. Request path */}
       <LaneTitle y={20}>{c.laneRequest}</LaneTitle>
       {c.stages.map((stage, i) => {
