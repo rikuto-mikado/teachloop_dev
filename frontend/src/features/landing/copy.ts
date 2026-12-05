@@ -46,6 +46,11 @@ const landingCopyJa = {
     github: (user: string) => `制作者 ${user} の GitHub（新しいタブで開きます）`,
     /** Opens the privacy & usage dialog (for teachers and school IT reviewers). */
     guide: 'データと利用案内',
+    /** The card that opens the visual user guide (`/guide`). */
+    guideCard: {
+      eyebrow: '画面付き・A4 PDF あり',
+      title: '使い方ガイド',
+    },
     version: (date: string) => `バージョン ${date}（この日に更新）`,
     maintenance: 'メンテナンス枠',
     maintenanceWhen: '毎週土曜 22:00–24:00 JST',
@@ -56,6 +61,12 @@ const landingCopyJa = {
   guide: {
     title: 'データと利用案内',
     lead: 'TeachLoop が扱うデータと、学校で使うときのご案内です。',
+    /** The three guarantees, readable at a glance before the details. */
+    chips: {
+      account: 'アカウント不要',
+      storage: 'DB保存なし・12時間で自動消去',
+      tracking: '広告・追跡ゼロ',
+    },
     sections: {
       data: {
         title: 'データはずっとは残りません',
@@ -141,6 +152,10 @@ const landingCopyEn: typeof landingCopyJa = {
       'Rooms last for one class. Records are deleted when the room closes or automatically after 12 hours.',
     github: (user: string) => `GitHub of the author, ${user} (opens in a new tab)`,
     guide: 'Privacy & usage',
+    guideCard: {
+      eyebrow: 'Visual guide · A4 PDF',
+      title: 'User Guide',
+    },
     version: (date: string) => `Version ${date} (updated that day)`,
     maintenance: 'Maintenance',
     maintenanceWhen: 'Sat 22:00–24:00 JST',
@@ -151,6 +166,11 @@ const landingCopyEn: typeof landingCopyJa = {
   guide: {
     title: 'Privacy & usage',
     lead: 'What TeachLoop does with data, and what to know before using it at school.',
+    chips: {
+      account: 'No account needed',
+      storage: 'No database · erased in 12 h',
+      tracking: 'Zero ads & tracking',
+    },
     sections: {
       data: {
         title: 'Nothing is kept for good',
