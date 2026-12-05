@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { chatCopy } from '@/components/chat/chat-copy';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { guideCopy } from '@/features/guide/copy';
 import { hostCopy, statusLabel } from '@/features/host/copy';
 import { joinCopy } from '@/features/join/copy';
 import { landingCopy } from '@/features/landing/copy';
@@ -29,6 +30,7 @@ const ALL = {
   commonCopy,
   landingCopy,
   joinCopy,
+  guideCopy,
 };
 
 describe('i18n', () => {
@@ -96,10 +98,10 @@ describe('i18n', () => {
   it('switches with one tap and remembers the choice on this device', async () => {
     render(<LanguageSwitch />);
     const button = screen.getByRole('button', { name: /Switch to English/ });
-    expect(button).toHaveTextContent('English');
+    expect(button).toHaveTextContent('EN');
     await userEvent.click(button);
     expect(getLang()).toBe('en');
     expect(localStorage.getItem('teachloop.lang')).toBe('en');
-    expect(screen.getByRole('button', { name: /日本語に切り替える/ })).toHaveTextContent('日本語');
+    expect(screen.getByRole('button', { name: /日本語に切り替える/ })).toHaveTextContent('JA');
   });
 });
