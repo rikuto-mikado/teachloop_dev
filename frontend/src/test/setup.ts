@@ -28,7 +28,17 @@ if (typeof (window as Partial<Window>).matchMedia !== 'function') {
   });
 }
 
+// jsdom does not implement window scrolling either (it would log "Not implemented").
+window.scrollTo = () => {
+  /* noop in tests; spy on it to assert */
+};
+
 // jsdom does not implement element scrolling.
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = function scrollIntoView() {
+    /* noop in tests; spy on it to assert */
+  };
+}
 if (typeof Element.prototype.scrollTo !== 'function') {
   Element.prototype.scrollTo = function scrollTo() {
     /* noop in tests */

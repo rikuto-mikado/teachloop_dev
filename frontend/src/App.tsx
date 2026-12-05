@@ -9,7 +9,7 @@ import { commonCopy } from '@/lib/commonCopy';
 import { useLang } from '@/lib/i18n';
 import { AppBackdrop } from '@/components/AppBackdrop';
 import { markBooted, releaseBootLoader } from '@/lib/boot';
-import { GUIDE_PATH } from '@/features/guide/guideConfig';
+import { DEV_GUIDE_PATH, GUIDE_PATH } from '@/features/guide/guideConfig';
 
 // Route-level code splitting keeps the first load small (CLAUDE.md §8.6).
 const JoinPage = lazy(() =>
@@ -21,9 +21,13 @@ const HostPage = lazy(() =>
 const StudentPage = lazy(() =>
   import('./features/student/StudentPage').then((m) => ({ default: m.StudentPage })),
 );
-// The unlisted visual guide: linked from nowhere in the app (see features/guide/guideConfig).
+// The public visual guide (`/guide`), linked from the landing footer.
 const GuidePage = lazy(() =>
   import('./features/guide/GuidePage').then((m) => ({ default: m.GuidePage })),
+);
+// The developer & architecture guide (`/guide/dev`): its own chunk, never in the first load.
+const DevGuidePage = lazy(() =>
+  import('./features/guide/dev/DevGuidePage').then((m) => ({ default: m.DevGuidePage })),
 );
 // The animation engine is fetched in parallel with the first paint, not inside the entry
 // chunk: it is ~17 KB gzipped that the landing page does not need to draw itself.
@@ -57,6 +61,7 @@ export function App() {
                 <Route path="/host/:roomCode" element={<HostPage />} />
                 <Route path="/room/:roomCode" element={<StudentPage />} />
                 <Route path={GUIDE_PATH} element={<GuidePage />} />
+                <Route path={DEV_GUIDE_PATH} element={<DevGuidePage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>

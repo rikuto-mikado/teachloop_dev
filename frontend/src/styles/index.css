@@ -47,6 +47,10 @@
   --brand-strong: #4338ca;
   --brand-soft: #eef0ff;
   --brand-ink: #3730a3;
+  /* The logo's mint: architecture diagrams only (paired with brand, never a mood colour). */
+  --mint: #10b981;
+  --mint-soft: #e7f8f0;
+  --mint-ink: #047857;
 
   --ok: #1e8e3e;
   --ok-strong: #137333;
@@ -117,6 +121,9 @@
     --brand-strong: #a5b4fc;
     --brand-soft: #1f2250;
     --brand-ink: #c7d2fe;
+    --mint: #a5f3c4;
+    --mint-soft: #0f2e26;
+    --mint-ink: #a5f3c4;
 
     --ok: #34c06a;
     --ok-strong: #5ad38a;
@@ -173,6 +180,9 @@
   --brand-strong: #a5b4fc;
   --brand-soft: #1f2250;
   --brand-ink: #c7d2fe;
+  --mint: #a5f3c4;
+  --mint-soft: #0f2e26;
+  --mint-ink: #a5f3c4;
 
   --ok: #34c06a;
   --ok-strong: #5ad38a;
@@ -232,6 +242,9 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-brand-ink: var(--brand-ink);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-ink: var(--mint-ink);
 
   --color-ok: var(--ok);
   --color-ok-strong: var(--ok-strong);
