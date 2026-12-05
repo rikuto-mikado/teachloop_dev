@@ -184,7 +184,7 @@ export function SessionSummary({
             ) : (
               summary.rounds.map((r) => (
                 <tr key={r.round} className="tnum border-t border-line">
-                  <th scope="row" className="px-4 py-3 text-left font-bold wrap-anywhere text-ink">
+                  <th scope="row" className="px-4 py-3 text-left font-bold break-words text-ink">
                     {r.title}
                   </th>
                   <td className="px-4 py-3 whitespace-nowrap">

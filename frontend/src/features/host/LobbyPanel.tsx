@@ -35,34 +35,44 @@ export function LobbyPanel({
     <Card variant="glass" className={cn('flex min-w-0 flex-col p-4 sm:p-5', className)}>
       {/* Header: who is here (left) and how to get in (right). */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
+        {/* One line at every count (no wrap when it reaches two digits): on phones the
+            decorative icon goes and the count reads "/ 50", so 管理 never leaves the card. */}
+        <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto">
+          <span className="hidden size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink sm:grid">
             <Glyph name="door" className="size-5" />
           </span>
           <h2 className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-            <span className="text-base font-extrabold text-ink sm:text-lg">{c.title}</span>
+            <span className="min-w-0 truncate text-base font-extrabold text-ink sm:text-lg">
+              {c.title}
+            </span>
             <span
-              className="tnum text-2xl leading-none font-extrabold text-brand sm:text-3xl"
+              className="tnum shrink-0 text-2xl leading-none font-extrabold text-brand sm:text-3xl"
               aria-live="polite"
             >
               {view.totalJoined}
             </span>
-            <span className="tnum text-[13px] font-bold text-ink-2 sm:text-sm">
-              {c.countOf(view.maxParticipants)}
+            <span className="tnum shrink-0 text-[13px] font-bold text-ink-2 sm:text-sm">
+              <span className="hidden sm:inline">{c.countOf(view.maxParticipants)}</span>
+              <span className="sm:hidden" aria-hidden="true">
+                / {view.maxParticipants}
+              </span>
+              <span className="sr-only sm:hidden">{c.countOf(view.maxParticipants)}</span>
             </span>
           </h2>
           <Button
             size="sm"
             variant="ghost"
-            className="shrink-0"
+            className="ml-auto shrink-0 sm:ml-0"
             onClick={onShowParticipants}
             disabled={empty}
           >
             {c.manage}
           </Button>
         </div>
-        <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset sm:ml-auto sm:w-auto">
-          <div className="min-w-0 flex-1 leading-tight">
+        {/* The room code must stay readable: on the narrowest phones (< 360px) the QR button
+            goes under it instead of covering its last digits. */}
+        <div className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-surface-2/80 py-1.5 pr-1.5 pl-3.5 ring-1 ring-line ring-inset max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-1.5 max-[359px]:pl-1.5 sm:ml-auto sm:w-auto">
+          <div className="min-w-0 flex-1 leading-tight max-[359px]:px-2 max-[359px]:pt-0.5">
             <span className="block truncate text-[11px] font-bold text-muted">
               {c.howToJoin}
               {commonCopy.sep}
