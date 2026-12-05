@@ -517,6 +517,18 @@
   label {
     text-wrap: pretty;
   }
+  /* WebKit only (hanging-punctuation is Safari's alone): its `pretty` evens out every line of
+     a Japanese paragraph, so lines that would fit break early (「おつかれさ / までした！」)
+     and framed notes and cards end well short of their right edge on iPhones. Body text
+     wraps plainly there; headings keep `pretty`. Chromium, and so print and the PDFs, are
+     untouched. */
+  @supports (hanging-punctuation: first) {
+    p,
+    li,
+    label {
+      text-wrap: wrap;
+    }
+  }
   ::selection {
     background: var(--brand-soft);
     color: var(--brand-ink);
