@@ -78,13 +78,19 @@ export function LiveStats({ view, className }: { view: TeacherView; className?: 
         ))}
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-4 xl:grid-rows-[minmax(0,1fr)]">
+      <div className="mt-4 grid gap-3 sm:mt-5 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-4 xl:grid-rows-[minmax(0,1fr)]">
         {boxes.map((box) => (
           <section
             key={box.key}
-            className={cn('flex min-h-0 flex-col rounded-lg p-4 ring-1 ring-inset', BOX[box.key])}
+            // Portrait / tablet (< lg): fixed height so badges moving out of "still thinking"
+            // never cause vertical layout shift (both 5–10 and 30–50 student classes scroll
+            // cleanly inside). Wide (lg+): grid row 1fr owns the height.
+            className={cn(
+              'flex h-44 min-h-0 flex-col rounded-lg p-3.5 ring-1 ring-inset sm:h-52 sm:p-4 lg:h-auto',
+              BOX[box.key],
+            )}
           >
-            <h3 className="tnum flex flex-wrap items-center gap-x-2 text-[15px] font-extrabold text-ink">
+            <h3 className="tnum flex shrink-0 flex-wrap items-center gap-x-2 text-[15px] font-extrabold text-ink">
               {box.key === 'none' ? (
                 <Glyph name="hourglass" className="size-6 text-muted" />
               ) : (
@@ -98,7 +104,7 @@ export function LiveStats({ view, className }: { view: TeacherView; className?: 
             {box.names.length === 0 ? (
               <p className="mt-2 text-sm text-faint">{s.none}</p>
             ) : (
-              <ul className="-mx-1 mt-2.5 flex min-h-0 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain px-1 pb-1">
+              <ul className="-mx-1 mt-2.5 flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain px-1 pb-1">
                 {box.names.map((name, i) => (
                   <li
                     key={`${name}-${i}`}

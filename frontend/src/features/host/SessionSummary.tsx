@@ -1,3 +1,4 @@
+import { useContext, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { Glyph, MoodFace } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
@@ -8,7 +9,8 @@ import { downloadBlob, isoDate, jpDate } from '@/lib/download';
 import type { Choice, SessionSummary as Summary } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { averageOkRate, doneCell, pctOfAnswered, recheckTotals } from './logic';
-import { PrivateName } from './privacy';
+import { MaskedName } from './privacy';
+import { PrivacyContext } from './privacy-context';
 import { summaryCsv } from './summaryCsv';
 import { commonCopy } from '@/lib/commonCopy';
 
@@ -30,6 +32,11 @@ export function SessionSummary({
 }) {
   const c = hostCopy.summary;
   const { toast } = useFeedback();
+  // Names open hidden: the summary appears the moment the class ends, often on the
+  // projector. The header's projector mode, when on, keeps them hidden regardless.
+  const projector = useContext(PrivacyContext);
+  const [revealed, setRevealed] = useState(false);
+  const masked = projector || !revealed;
   const recheck = recheckTotals(summary);
   const showRecheck = recheckEnabled || recheck.answered > 0;
   const kpis: { label: string; value: string; glyph?: 'trendUp' }[] = [
@@ -68,7 +75,7 @@ export function SessionSummary({
           <Glyph name="chart" className="size-6 text-brand" />
           {c.title}
         </SectionTitle>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto print:hidden">
+        <div className="grid w-full grid-cols-1 gap-2 min-[370px]:grid-cols-2 sm:flex sm:w-auto print:hidden">
           <Button
             size="sm"
             variant="secondary"
@@ -219,18 +226,34 @@ export function SessionSummary({
 
       {summary.rounds.length > 0 && summary.students.length > 0 ? (
         <section className="mt-7 print:break-before-auto">
-          <h3 className="text-base font-extrabold text-ink">{c.studentsTitle}</h3>
-          <p className="mt-1 text-sm text-muted">
-            {c.studentsNote}
-            {showRecheck ? `${commonCopy.sentenceGap}${c.recheckArrowNote}` : null}
-          </p>
-          <div className="mt-3 max-h-[28rem] overflow-auto rounded-lg ring-1 ring-line print:max-h-none print:overflow-visible">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
+            <div className="min-w-0 flex-[1_1_18rem]">
+              <h3 className="text-base font-extrabold text-ink">{c.studentsTitle}</h3>
+              <p className="mt-1 text-sm text-muted">
+                {c.studentsNote}
+                {showRecheck ? `${commonCopy.sentenceGap}${c.recheckArrowNote}` : null}
+              </p>
+            </div>
+            {projector ? (
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-xs font-bold text-muted ring-1 ring-line ring-inset print:hidden">
+                <Glyph name="eyeOff" className="size-4 shrink-0" />
+                {c.namesHiddenByPrivacy}
+              </span>
+            ) : (
+              <NamesToggle on={revealed} onChange={setRevealed} />
+            )}
+          </div>
+          {/* Horizontal scroll only (many questions); the page itself scrolls the rows. A
+              height cap here nested a second vertical scroll, and WebKit's max-height +
+              overflow + sticky-table bug grew the document by the unclipped table height
+              (a blank gap below the card). Only the name column sticks, for sideways scroll. */}
+          <div className="mt-3 overflow-x-auto rounded-lg ring-1 ring-line print:overflow-visible">
             <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-10 bg-surface-2">
+              <thead className="bg-surface-2">
                 <tr className="text-left text-muted">
                   <th
                     scope="col"
-                    className="sticky left-0 bg-surface-2 px-4 py-2.5 font-bold whitespace-nowrap"
+                    className="sticky left-0 z-10 bg-surface-2 px-4 py-2.5 font-bold whitespace-nowrap"
                   >
                     {c.studentColumn}
                   </th>
@@ -254,7 +277,7 @@ export function SessionSummary({
                       scope="row"
                       className="sticky left-0 max-w-48 bg-surface px-4 py-2 text-left font-bold text-ink"
                     >
-                      <PrivateName className="block truncate">{s.name}</PrivateName>
+                      <MaskedName name={s.name} masked={masked} hiddenLabel={c.nameHidden} />
                     </th>
                     {s.choices.map((choice, ci) => (
                       <td key={ci} className="px-3 py-1.5">
@@ -289,6 +312,42 @@ export function SessionSummary({
         </section>
       ) : null}
     </Card>
+  );
+}
+
+/** "Show names" with a small switch, so its state reads at a glance (aria-pressed). */
+function NamesToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const c = hostCopy.summary;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={c.showNamesHint}
+      onClick={() => onChange(!on)}
+      className={cn(
+        'group inline-flex h-9 shrink-0 items-center gap-2 rounded-full pr-2 pl-3 text-sm font-extrabold ring-1 transition-[background-color,color,box-shadow,transform] duration-(--duration-base) ease-(--ease-out-soft) ring-inset active:scale-[0.97] print:hidden',
+        on
+          ? 'bg-brand-soft text-brand-ink ring-brand/30'
+          : 'bg-surface text-ink-2 shadow-soft ring-line-strong hover:bg-surface-2 hover:text-ink',
+      )}
+    >
+      <Glyph name={on ? 'eye' : 'eyeOff'} className="size-4 shrink-0" />
+      {c.showNames}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative ml-0.5 h-5 w-8.5 shrink-0 rounded-full transition-colors duration-(--duration-base)',
+          on ? 'bg-brand' : 'bg-line-strong',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-soft transition-transform duration-(--duration-base) ease-(--ease-out-soft)',
+            on && 'translate-x-3.5',
+          )}
+        />
+      </span>
+    </button>
   );
 }
 

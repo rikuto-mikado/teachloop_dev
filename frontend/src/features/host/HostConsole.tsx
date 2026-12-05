@@ -1,10 +1,9 @@
 import { useSoundPreference } from '@/hooks/useSoundPreference';
 import { useLessonSounds } from '@/hooks/useLessonSounds';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { Glyph } from '@/components/icons/Glyph';
-import { Button } from '@/components/ui/Button';
 import { ChatMonitor } from './ChatMonitor';
 import { QrModal } from '@/components/QrModal';
 import { useFeedback, type ConfirmOptions } from '@/components/ui/feedback-context';
@@ -14,8 +13,7 @@ import { useServerNow } from '@/lib/countdown';
 import { RequestError } from '@/lib/socket';
 import { storage } from '@/lib/storage';
 import type { HostAction, TeacherView } from '@/types/protocol';
-import { startDemoBots } from '../demo/demoBots';
-import { demoPlan } from '../demo/demoScript';
+import { demoPlan } from '../demo/demoPlan';
 import { ClassBar } from './ClassBar';
 import { ControlBar } from './ControlBar';
 import { hostCopy } from './copy';
@@ -31,6 +29,7 @@ import { ParticipantsModal } from './ParticipantsModal';
 import { PlanEditor } from './PlanEditor';
 import { PrivacyContext } from './privacy-context';
 import { SessionSummary } from './SessionSummary';
+import { SquadStatus } from './SquadStatus';
 import { StatsCompact } from './StatsCompact';
 import { TimerControl } from './TimerControl';
 import { commonCopy } from '@/lib/commonCopy';
@@ -68,12 +67,33 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   const url = inviteUrl(roomCode);
 
   // Demo mode: simulated students run in this tab for as long as the console is open.
+  // Loaded on demand, so a real class never downloads the simulated one. They may read the
+  // latest view (おたすけ隊: is a real student on standby, which groups have one).
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
   useEffect(() => {
     if (!demo) return;
-    return startDemoBots(roomCode, storage.demoSeed(roomCode), storage.demoLang(roomCode));
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void import('../demo/demoBots').then(({ startDemoBots }) => {
+      if (cancelled) return;
+      stop = startDemoBots(
+        roomCode,
+        storage.demoSeed(roomCode),
+        storage.demoLang(roomCode),
+        () => viewRef.current,
+      );
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
   }, [demo, roomCode]);
 
-  // A fresh demo room shows off the lesson tools: a question plan, chat and the timer.
+  // A fresh demo room shows off the lesson tools: a question plan, chat, the timer and
+  // おたすけ隊 (all still switchable live, like in a real class).
   const live = view !== null && connection === 'open';
   useEffect(() => {
     if (!demo || !live || storage.demoState(roomCode) !== 'new') return;
@@ -89,6 +109,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
         { type: 'host.set_timer', autoStart: true, seconds: 120 },
         { type: 'host.set_recheck', enabled: true },
         { type: 'host.set_avoid_repeat', enabled: true },
+        { type: 'host.set_helper_squad', enabled: true },
       ] as const) {
         await request(action).catch(() => undefined);
       }
@@ -98,7 +119,9 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
   // 先生をよぶ: open calls, oldest first.
   const lang = useLang();
   const calls = useMemo(() => (view?.status === 'MATCHED' ? openCalls(view.groups) : []), [view]);
-  const serverNow = useServerNow(calls.length > 0, clockOffset);
+  // おたすけ隊 shows "since when" too: keep the clock ticking while any request is open.
+  const peerActive = view?.status === 'MATCHED' && view.groups.some((g) => g.peerHelp !== null);
+  const serverNow = useServerNow(calls.length > 0 || peerActive, clockOffset);
 
   useEffect(() => {
     document.title = view
@@ -207,6 +230,30 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
               : hostCopy.avoidRepeat.off,
       },
     );
+  // Turning a tool off mid-class closes what is open, so ask first when something is.
+  const toggleHelpCall = (enabled: boolean) =>
+    void act(
+      { type: 'host.set_help_call', enabled },
+      {
+        success: enabled ? hostCopy.helpCall.on : hostCopy.helpCall.off,
+        confirm:
+          !enabled && calls.length > 0
+            ? { ...hostCopy.helpCall.offConfirm(calls.length), tone: 'danger' }
+            : undefined,
+      },
+    );
+  const toggleSquad = (enabled: boolean) => {
+    const open =
+      view?.status === 'MATCHED' ? view.groups.filter((g) => g.peerHelp !== null).length : 0;
+    void act(
+      { type: 'host.set_helper_squad', enabled },
+      {
+        success: enabled ? hostCopy.squad.on : hostCopy.squad.off,
+        confirm:
+          !enabled && open > 0 ? { ...hostCopy.squad.offConfirm(open), tone: 'danger' } : undefined,
+      },
+    );
+  };
   const resolveHelp = (groupNo: number) =>
     void act({ type: 'host.help_resolve', groupNo }, { key: `help:${groupNo}` });
   const busyHelpGroup = busy?.startsWith('help:') ? Number(busy.slice(5)) : null;
@@ -340,21 +387,14 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
         <main className="safe-px mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 pt-4 sm:gap-5 sm:pt-5 lg:px-8">
           {/* In class the banner folds into a 「デモ」 pill in the header. */}
           {demo && !inClass ? (
-            <div className="flex items-center gap-3 rounded-xl bg-brand-soft/80 py-2.5 pr-2.5 pl-3.5 ring-1 ring-brand/20 ring-inset sm:py-3 sm:pr-3 sm:pl-5 print:hidden">
-              <Glyph name="sparkle" className="size-5 text-brand sm:size-6" />
+            // Informative only: デモを終了 lives once, in the header's top-right corner.
+            <div className="flex items-center gap-3 rounded-xl bg-brand-soft/80 px-3.5 py-2.5 ring-1 ring-brand/20 ring-inset sm:px-5 sm:py-3 print:hidden">
+              <Glyph name="sparkle" className="size-5 shrink-0 text-brand sm:size-6" />
               <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-2 sm:text-sm">
                 <b className="mr-2 font-extrabold text-brand-ink">{hostCopy.demo.banner}</b>
                 <span className="sm:hidden">{hostCopy.demo.bannerShort}</span>
                 <span className="hidden sm:inline">{hostCopy.demo.bannerBody}</span>
               </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="shrink-0"
-                onClick={() => void closeRoom()}
-              >
-                {hostCopy.demo.end}
-              </Button>
             </div>
           ) : null}
           {!view ? (
@@ -395,6 +435,8 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                     onToggleSound={toggleSound}
                     onToggleRecheck={toggleRecheck}
                     onToggleAvoidRepeat={toggleAvoidRepeat}
+                    onToggleHelpCall={toggleHelpCall}
+                    onToggleSquad={toggleSquad}
                     onOpenPlan={openPlan}
                     planLocked={demo}
                   />
@@ -403,7 +445,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                 // In class: one calm bar (question, progress, the next action), then the
                 // class itself. MATCHED: the groups fill the screen (their own scrolling
                 // frame) beside the calls queue and the timer. ANSWERING: the live answers.
-                <div className="flex flex-col gap-4 sm:gap-5 lg:min-h-[30rem] lg:flex-1">
+                <div className="flex flex-col gap-3 sm:gap-5 lg:min-h-[30rem] lg:flex-1">
                   <ClassBar
                     view={view}
                     busy={busy}
@@ -417,7 +459,7 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                     timer={timerActions}
                   />
                   {view.status === 'MATCHED' ? (
-                    <div className="grid gap-4 sm:gap-5 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[minmax(0,1fr)]">
+                    <div className="grid gap-3 sm:gap-5 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:grid-rows-[minmax(0,1fr)]">
                       {wide ? (
                         <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:-m-3 lg:h-0 lg:min-h-[calc(100%+1.5rem)] lg:overflow-y-auto lg:p-3 lg:short:gap-2.5">
                           <HelpCalls
@@ -431,6 +473,14 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                             offline={offline}
                             onResolve={resolveHelp}
                             onJump={jumpToGroup}
+                            enabled={view.helpCallEnabled}
+                            onToggle={toggleHelpCall}
+                            toggleBusy={busy === 'host.set_help_call'}
+                            footer={
+                              view.helperSquadEnabled ? (
+                                <SquadStatus inset groups={view.groups} serverNow={serverNow} />
+                              ) : null
+                            }
                           />
                           <TimerControl
                             layout="panel"
@@ -442,18 +492,25 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                           />
                         </aside>
                       ) : (
-                        // Phones: always here, right under the bar, at one fixed height (the
-                        // next call + one more row), so a call never pushes the groups down.
-                        <div id={CALLS_ID} className="scroll-mt-44">
+                        // Phones: calm single-line idle bar so groups stay above the fold;
+                        // expands to a stable scrollable height when calls are active.
+                        // Nothing is sticky above it on phones: a little air is enough.
+                        <div id={CALLS_ID} className="flex scroll-mt-3 flex-col gap-3">
                           <HelpCalls
-                            className="h-61"
+                            compact
                             calls={calls}
                             serverNow={serverNow}
                             busyGroup={busyHelpGroup}
                             offline={offline}
                             onResolve={resolveHelp}
                             onJump={jumpToGroup}
+                            enabled={view.helpCallEnabled}
+                            onToggle={toggleHelpCall}
+                            toggleBusy={busy === 'host.set_help_call'}
                           />
+                          {view.helperSquadEnabled ? (
+                            <SquadStatus groups={view.groups} serverNow={serverNow} />
+                          ) : null}
                         </div>
                       )}
                       {view.groups.length > 0 ? (
@@ -468,6 +525,8 @@ export function HostConsole({ roomCode, hostToken }: { roomCode: string; hostTok
                           groupSizeBusy={busy === 'host.set_group_size'}
                           onToggleAvoidRepeat={toggleAvoidRepeat}
                           avoidRepeatBusy={busy === 'host.set_avoid_repeat'}
+                          onToggleSquad={toggleSquad}
+                          squadBusy={busy === 'host.set_helper_squad'}
                           serverNow={serverNow}
                         />
                       ) : null}

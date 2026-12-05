@@ -53,6 +53,7 @@ const hostCopyJa = {
   lockedToast: '入室を締め切りました。参加済みの生徒は再接続できます。',
   unlockedToast: '入室の受付を再開しました。',
   participants: (count: number, max: number) => `${count} / ${max}人`,
+  participantsShort: (count: number) => `${count}人`,
   connection: { open: '接続中', reconnecting: '再接続中…', connecting: '接続しています…' },
   menu: 'その他の操作',
 
@@ -109,6 +110,8 @@ const hostCopyJa = {
     timer: 'タイマー',
     doneShort: '完了',
     callsShort: '呼び出し',
+    callsOff: 'オフ',
+    callsOffAria: '「先生をよぶ」はオフです（一覧へ）',
     callsAria: (n: number) => (n === 0 ? '呼び出しはありません' : `呼び出し ${n}件（一覧へ）`),
     question: (n: number) => `第${n}問`,
   },
@@ -197,6 +200,10 @@ const hostCopyJa = {
     group: (n: number) => `グループ ${n}`,
     allHelp: '全員で先生と確認',
     done: '完了',
+    // 教え合い完了 needs everyone: partial progress (e.g. 1/2) until the group is done.
+    checked: (checked: number, total: number) => `${checked}/${total}`,
+    checkedAria: (checked: number, total: number) => `完了チェック ${checked} / ${total}人`,
+    memberChecked: '完了チェック済み',
     roles: { teach: '教える', learn: '教わる', share: '確認し合う' },
     count: (groups: number, people: number) => `${groups}グループ・${people}人`,
     groupWord: 'グループ',
@@ -216,6 +223,11 @@ const hostCopyJa = {
     studentsTitle: '生徒ごとの回答',
     studentsNote: '各問題で生徒がえらんだ理解度です（－は未回答）。',
     studentColumn: '名前',
+    /** The per-student table opens with names hidden (the summary is often projected). */
+    showNames: '名前を表示',
+    showNamesHint: '生徒の名前を表示します（印刷・CSVにはいつも名前が入ります）',
+    namesHiddenByPrivacy: '投影モード中は名前を隠しています',
+    nameHidden: '名前（非表示）',
     choiceLabel: { ok: 'わかった', unsure: 'だいたい', help: '教えて' },
     noAnswer: '－',
     download: 'CSVでダウンロード',
@@ -266,6 +278,9 @@ const hostCopyJa = {
     cancel: 'キャンセル',
     saved: '問題リストを保存しました',
     full: (max: number) => `問題リストは${max}問までです`,
+    added: (n: number) => `${n}問を追加しました`,
+    addedCapped: (n: number, max: number) =>
+      `${n}問を追加しました。リストは${max}問までなので、残りは入りませんでした`,
     discardConfirm: {
       title: '変更を保存せずに閉じますか？',
       description: '問題リストに加えた変更は失われます。',
@@ -300,6 +315,7 @@ const hostCopyJa = {
     sizeNote: '「組み直す」で反映されます',
     avoidNote: '「組み直す」で反映されます',
     chatNote: 'グループのメンバーどうしで話せます',
+    squadNote: '完了した生徒が、考え中のグループを助けに行けます',
   },
 
   groupSize: {
@@ -333,6 +349,10 @@ const hostCopyJa = {
     avoidRepeatOff: '使わない（毎回ランダム）',
     soundOn: '生徒のスマホで鳴らす',
     soundOff: '鳴らさない',
+    helpCallOn: '生徒がボタンで先生をよべる',
+    helpCallOff: '使わない（手をあげてもらう）',
+    squadOn: '完了した生徒が、考え中のグループを助ける',
+    squadOff: '使わない',
     planNext: (title: string) => `次：${title}`,
     planEmpty: '授業の前にまとめて入れておけます',
     planDone: 'すべて出題済み',
@@ -362,8 +382,64 @@ const hostCopyJa = {
     applyOnRematch: '「同じペアをさける」を変更しました。「組み直す」で反映されます',
   },
 
+  helpCall: {
+    label: '先生をよぶ',
+    description:
+      '教え合いのあいだ、生徒が「先生をよぶ」ボタンで先生をよべます。よばれた順に一覧に並びます。オフにすると生徒の画面からボタンが消えます。授業中も、呼び出し一覧のスイッチでいつでも切り替えられます。',
+    on: '「先生をよぶ」をオンにしました',
+    off: '「先生をよぶ」をオフにしました',
+    switchAria: '「先生をよぶ」を使う',
+    offConfirm: (n: number) => ({
+      title: '「先生をよぶ」をオフにしますか？',
+      description: `いま待っている${n}件の呼び出しは閉じられます。`,
+      confirmLabel: 'オフにする',
+    }),
+  },
+
+  squad: {
+    label: 'おたすけ隊',
+    description:
+      '「教え合い完了」したグループの生徒が「おたすけ隊」になって、まだ考え中のグループを助けに行けます。考え中のグループが「おたすけ隊をよぶ」を押すと、待機中の1人に声がかかります。断られたり15秒返事がなかったりすると、次の人に回ります。1つのグループに行くのは1人まで。助けに行っても、元のグループのメンバーのままです。',
+    on: 'おたすけ隊をオンにしました',
+    off: 'おたすけ隊をオフにしました',
+    offConfirm: (n: number) => ({
+      title: 'おたすけ隊をオフにしますか？',
+      description: `いまの声かけ・おたすけ（${n}件）は、すべて終わりになります。`,
+      confirmLabel: 'オフにする',
+    }),
+    title: 'おたすけ隊',
+    standby: '待機',
+    helping: 'おたすけ中',
+    searching: 'さがし中',
+    countUnit: '人',
+    summaryAria: (standby: number, helping: number, searching: number) =>
+      `おたすけ隊：待機 ${standby}人、おたすけ中 ${helping}件、さがし中 ${searching}件（くわしく見る）`,
+    detailsTitle: 'おたすけ隊のようす',
+    detailsHint: 'おたすけ隊は、元のグループのメンバーのままです',
+    assignments: 'おたすけ中',
+    requests: '助けを待っているグループ',
+    standbyList: '待機中',
+    noneYet: 'まだ誰もいません',
+    idle: '完了したグループの生徒が、ここに加わります',
+    status: { searching: '声かけ中', waiting: '空き待ち', helping: 'おたすけ中' },
+    badgeAria: (label: string, status: string) => `${label}：おたすけ隊 ${status}（くわしく見る）`,
+    badgeHelperAfter: 'さんが来ています',
+    badgeSearching: '待機中のおたすけ隊に声をかけています',
+    badgeWaiting: '手があいたおたすけ隊に、すぐ声をかけます',
+    since: (ms: number) => (ms < 60_000 ? 'たった今から' : `${Math.floor(ms / 60_000)}分前から`),
+    asked: (ms: number) => (ms < 60_000 ? 'たった今' : `${Math.floor(ms / 60_000)}分前`),
+    memberStandby: 'おたすけ隊・待機中',
+    memberOffered: 'おたすけ隊・声かけ中',
+    memberHelping: (n: number) => `グループ${n}をおたすけ中`,
+    callAssisted: 'おたすけ中',
+    callAssistedAria: (name: string) => `${name}さん（おたすけ隊）が来ています`,
+  },
+
   helpCalls: {
     title: '先生をよんでいます',
+    offTitle: '呼び出しはオフです',
+    offSub: 'オンにすると、生徒の呼び出しがここに届きます',
+    offShort: 'オフ・オンにするとここに届きます',
     count: (n: number) => (n === 1 ? '1グループ' : `${n}グループ・よばれた順`),
     resolve: '対応した',
     resolveAria: (label: string) => `${label}の呼び出しを対応済みにする`,
@@ -411,10 +487,12 @@ const hostCopyJa = {
     fixed: 'デモ用の問題',
     fixedNote: 'デモでは問題は固定です。そのまま進めてみましょう。',
     finish: '授業を終了してまとめを見る',
+    /** Phone dock: room for two buttons side by side. */
+    finishShort: '授業を終了',
     lastHint: 'デモの問題はここまでです。授業を終了して、まとめを見てみましょう。',
     planLocked: 'デモでは変更できません',
     bannerBody:
-      '架空の生徒30人が自動で参加・回答・教え合いをします。スマホでQRコードを読み取れば、あなたも生徒として参加できます。',
+      '架空の生徒30人が、参加・回答・教え合いからおたすけ隊まで自動で動きます。スマホでQRコードを読み取れば、あなたも生徒として参加できます。',
     end: 'デモを終了',
     endConfirm: {
       title: 'デモを終了しますか？',

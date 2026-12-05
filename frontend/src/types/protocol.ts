@@ -61,18 +61,32 @@ export interface ChatMessageView {
   /** Always false in teacher views. */
   mine: boolean;
   deleted: boolean;
+  /** Written by a visiting おたすけ隊 helper (not a member of this group). */
+  fromHelper: boolean;
 }
 
 export interface Partner {
   name: string;
   role: Role;
+  /** 教え合い完了: this partner has checked off. */
+  checked: boolean;
 }
 
 export interface MatchInfo {
   groupNo: number;
   groupType: GroupType;
   myRole: Role;
+  /**
+   * 教え合い完了 is unanimous: done once every member still in the room has checked off
+   * (latched: it never goes back). See SPEC.md §5.1 "Group done".
+   */
   done: boolean;
+  /** This student has checked off. */
+  myChecked: boolean;
+  /** Members still in the room who have checked off (incl. me). */
+  checkedCount: number;
+  /** Members still in the room (removed students drop out). */
+  memberCount: number;
   partners: Partner[];
   /** Group chat; null when chat is off or the student has no partner. */
   chat: ChatMessageView[] | null;
@@ -80,6 +94,65 @@ export interface MatchInfo {
   helpCalledAt: number | null;
   /** Place in the teacher's queue (1 = the teacher comes here next); null = no call. */
   helpOrder: number | null;
+  /** おたすけ隊: this group's request for a peer helper; null = no request, no visit. */
+  peerHelp: PeerHelpView | null;
+  /** おたすけ隊 helpers on standby and online right now (0 when the squad is off). */
+  squadStandby: number;
+}
+
+/** おたすけ隊, from the helper's side: off = not in the squad. */
+export type SquadStatus = 'off' | 'standby' | 'offered' | 'helping';
+/** おたすけ隊, from the requesting group's side. */
+export type PeerHelpStatus = 'searching' | 'waiting' | 'helping';
+
+/**
+ * おたすけ隊 for a group that asked for help (overlay: the helper stays in their group).
+ * - searching: an offer is out to one helper (who has a few seconds to answer);
+ * - waiting: nobody is free right now: the next free helper is asked automatically;
+ * - helping: a helper accepted and is with the group.
+ */
+export interface PeerHelpView {
+  status: PeerHelpStatus;
+  /** Epoch ms: when the group asked (the queue is oldest first). */
+  requestedAt: number;
+  /** Only while helping. */
+  helperName: string | null;
+  /** Epoch ms the helper accepted; only while helping. */
+  since: number | null;
+}
+
+export interface SquadOffer {
+  groupNo: number;
+  groupType: GroupType;
+  /** Epoch ms (server clock). */
+  expiresAt: number;
+  durationSec: number;
+}
+
+export interface SquadMember {
+  name: string;
+  role: Role;
+}
+
+export interface SquadVisit {
+  groupNo: number;
+  groupType: GroupType;
+  /** Epoch ms. */
+  since: number;
+  members: SquadMember[];
+  /** The visited group's chat; null when chat is off (or the group has one member). */
+  chat: ChatMessageView[] | null;
+}
+
+/** おたすけ隊 from the helper's side. Offered once the student's own group is done. */
+export interface SquadView {
+  status: SquadStatus;
+  /** The last offer ran out without an answer (the helper left standby); cleared on rejoin. */
+  missed: boolean;
+  /** Only while offered. */
+  offer: SquadOffer | null;
+  /** Only while helping. */
+  visit: SquadVisit | null;
 }
 
 export interface TimerView {
@@ -141,6 +214,10 @@ export interface StudentView {
   soundEnabled: boolean;
   /** もう一回チェック is on for this room. */
   recheckEnabled: boolean;
+  /** 先生をよぶ is on for this room. */
+  helpCallEnabled: boolean;
+  /** おたすけ隊 is on for this room. */
+  helperSquadEnabled: boolean;
   isRegistered: boolean;
   myName: string;
   totalJoined: number;
@@ -155,6 +232,10 @@ export interface StudentView {
   timer: TimerView | null;
   /** Only while ENDED: this student's own answers. */
   record: RecordRow[] | null;
+  /** おたすけ隊: MATCHED, squad on, and this student's own group is done; else null. */
+  squad: SquadView | null;
+  /** Groups this student went to help as おたすけ隊 (this session). */
+  helpedCount: number;
 }
 
 export interface ParticipantView {
@@ -166,18 +247,31 @@ export interface ParticipantView {
 export interface GroupMemberView {
   name: string;
   role: Role;
+  /** 教え合い完了: this member has checked off. */
+  checked: boolean;
   /** もう一回チェック answer; null = not (yet) answered. */
   recheck: Choice | null;
+  /** おたすけ隊 (this member is still in this group; helping is an overlay elsewhere). */
+  squad: SquadStatus;
+  /** The group they are helping (only while helping). */
+  visitingGroupNo: number | null;
 }
 
 export interface GroupView {
   groupNo: number;
   groupType: GroupType;
+  /** Every member still in the room checked off (latched). */
   done: boolean;
+  /** Members still in the room who have checked off. */
+  checkedCount: number;
+  /** Members still in the room (removed students drop out). */
+  memberCount: number;
   members: GroupMemberView[];
   messageCount: number;
   /** 先生をよぶ (epoch ms); null = no open call. */
   helpCalledAt: number | null;
+  /** おたすけ隊 request / visit; null = neither. */
+  peerHelp: PeerHelpView | null;
 }
 
 export interface RoundSummary {
@@ -245,6 +339,8 @@ export interface TeacherView {
   /** Prefer partners students have not worked with yet this session. */
   avoidRepeat: boolean;
   recheckEnabled: boolean;
+  helpCallEnabled: boolean;
+  helperSquadEnabled: boolean;
   soundEnabled: boolean;
   timerSettings: TimerSettings;
   timer: TimerView | null;
@@ -300,15 +396,27 @@ export type HostAction =
   | { type: 'host.timer_stop' }
   | { type: 'host.set_recheck'; enabled: boolean }
   | { type: 'host.set_avoid_repeat'; enabled: boolean }
-  | { type: 'host.help_resolve'; groupNo: number };
+  | { type: 'host.help_resolve'; groupNo: number }
+  | { type: 'host.set_help_call'; enabled: boolean }
+  | { type: 'host.set_helper_squad'; enabled: boolean };
 
 export type StudentAction =
   | { type: 'student.answer'; choice: Choice }
-  | { type: 'student.group_done' }
+  /** 教え合い完了: check off (true) or undo while the group still waits (false). */
+  | { type: 'student.group_done'; checked: boolean }
   | { type: 'student.rename'; name: string }
-  | { type: 'student.chat_send'; text: string }
+  /** `visit`: into the chat of the group this おたすけ隊 helper is visiting. */
+  | { type: 'student.chat_send'; text: string; visit?: boolean }
   | { type: 'student.recheck'; choice: Choice }
-  | { type: 'student.help_call'; active: boolean };
+  | { type: 'student.help_call'; active: boolean }
+  /** おたすけ隊: join (standby) or leave the squad. */
+  | { type: 'student.squad_join'; active: boolean }
+  /** おたすけ隊: answer the offer for `groupNo` (a stale answer is refused). */
+  | { type: 'student.squad_respond'; groupNo: number; accept: boolean }
+  /** おたすけ隊: done helping → back on standby. */
+  | { type: 'student.squad_finish' }
+  /** おたすけ隊をよぶ (true) / cancel, or thank and end a visit (false). */
+  | { type: 'student.peer_call'; active: boolean };
 
 export type ClientAction = HostAction | StudentAction;
 

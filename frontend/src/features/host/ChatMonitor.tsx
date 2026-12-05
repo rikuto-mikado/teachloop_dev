@@ -58,7 +58,8 @@ export function ChatMonitor({
       }
       description={c.monitorDescription}
       size="lg"
-      className="h-[min(88dvh,820px)]"
+      mobileFullScreen
+      className="sm:h-[min(88dvh,820px)]"
       bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
     >
       <div className="flex items-center gap-2 border-y border-line bg-surface-2/60 px-4 py-2.5 sm:px-5">
@@ -123,7 +124,7 @@ export function ChatMonitor({
         />
       ) : (
         <p
-          className="border-t border-line bg-surface-2 px-4 py-4 text-center text-sm font-bold text-muted"
+          className="shrink-0 border-t border-line bg-surface-2 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-sm font-bold text-muted sm:pb-4"
           role="status"
         >
           {c.offNotice}

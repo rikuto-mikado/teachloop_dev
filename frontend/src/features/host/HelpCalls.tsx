@@ -6,8 +6,10 @@ import { Glyph } from '@/components/icons/Glyph';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Popover } from '@/components/ui/Popover';
+import { SwitchButton } from '@/components/ui/Switch';
 import { cn } from '@/lib/cn';
 import { commonCopy } from '@/lib/commonCopy';
+import type { ReactNode } from 'react';
 import type { GroupView } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { groupLabel } from './logic';
@@ -42,18 +44,77 @@ const GAP = 8;
 export function HelpCalls({
   calls,
   className,
+  compact = false,
+  enabled,
+  onToggle,
+  toggleBusy,
+  footer,
   ...actions
 }: CallActions & {
   calls: GroupView[];
   className?: string;
+  /** Phones/tablets: single-line idle bar so groups stay above the fold; stable scrollable height when active. */
+  compact?: boolean;
+  /** 先生をよぶ is on. Off: the card stays (nothing jumps) and says calls are paused. */
+  enabled: boolean;
+  /** The switch in the header: one tap to pause or resume calls mid-class. */
+  onToggle: (enabled: boolean) => void;
+  toggleBusy: boolean;
+  /** A fixed-height line under the queue (wide: おたすけ隊 at a glance). */
+  footer?: ReactNode;
 }) {
   const c = hostCopy.helpCalls;
-  const active = calls.length > 0;
+  const active = enabled && calls.length > 0;
+  const toggle = (
+    <SwitchButton
+      size="sm"
+      checked={enabled}
+      onChange={onToggle}
+      label={hostCopy.helpCall.switchAria}
+      loading={toggleBusy}
+      disabled={actions.offline}
+    />
+  );
   const [next, ...waiting] = calls;
   const [listRef, slots] = useRowCapacity();
-  const fits = waiting.length <= slots;
+  const fits = compact || waiting.length <= slots;
   const shown = fits ? waiting : waiting.slice(0, Math.max(0, slots - 1));
   const hidden = fits ? [] : waiting.slice(shown.length);
+
+  if (compact && !active) {
+    return (
+      <Card
+        variant="glass"
+        className={cn(
+          'flex min-w-0 items-center gap-2.5 px-3 py-2.5 transition-colors duration-(--duration-slow) print:hidden',
+          className,
+        )}
+        aria-labelledby="help-calls-title"
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-muted">
+          <Glyph name="bell" className="size-4" />
+        </span>
+        <span id="help-calls-title" className="shrink-0 text-sm font-extrabold text-ink">
+          {c.queueTitle}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-bold text-muted">
+          {enabled ? c.empty : c.offShort}
+        </span>
+        {enabled ? (
+          <span
+            className="tnum flex shrink-0 items-baseline gap-0.5 rounded-md bg-surface-2 px-2 py-0.5 text-faint"
+            aria-live="polite"
+            aria-label={c.countAria(0)}
+          >
+            <span className="text-sm leading-none font-extrabold">0</span>
+            {c.countUnit ? <span className="text-[11px] font-bold">{c.countUnit}</span> : null}
+          </span>
+        ) : null}
+        {toggle}
+      </Card>
+    );
+  }
+
   return (
     <Card
       variant="glass"
@@ -62,6 +123,8 @@ export function HelpCalls({
         // Active: an orange edge only. The hero row carries the colour, so a tall sidebar
         // card never turns into a big orange block.
         active && 'ring-2 ring-help/45',
+        // Compact active: stable fixed height so incoming/resolved calls never shift the groups below.
+        compact && 'h-64',
         className,
       )}
       aria-labelledby="help-calls-title"
@@ -87,28 +150,44 @@ export function HelpCalls({
           </span>
           <span
             className={cn(
-              'block text-xs font-bold',
+              'block truncate text-xs font-bold',
               active ? 'text-help-ink/80 lg:short:hidden' : 'text-muted',
             )}
           >
-            {active ? c.orderHint : c.idleHint}
+            {!enabled ? c.offTitle : active ? c.orderHint : c.idleHint}
           </span>
         </span>
         {/* How many groups are waiting, readable from across the room. */}
-        <span
-          className={cn(
-            'tnum flex shrink-0 items-baseline gap-0.5 rounded-lg px-2.5 py-1',
-            active ? 'bg-help text-white dark:text-canvas' : 'bg-surface-2 text-faint',
-          )}
-          aria-live="polite"
-          aria-label={c.countAria(calls.length)}
-        >
-          <span className="text-2xl leading-none font-black">{calls.length}</span>
-          <span className="text-xs font-extrabold">{c.countUnit}</span>
-        </span>
+        {enabled ? (
+          <span
+            className={cn(
+              'tnum flex shrink-0 items-baseline gap-0.5 rounded-lg px-2.5 py-1',
+              active ? 'bg-help text-white dark:text-canvas' : 'bg-surface-2 text-faint',
+            )}
+            aria-live="polite"
+            aria-label={c.countAria(calls.length)}
+          >
+            <span className="text-2xl leading-none font-black">{calls.length}</span>
+            <span className="text-xs font-extrabold">{c.countUnit}</span>
+          </span>
+        ) : null}
+        {toggle}
       </div>
 
-      {next ? (
+      {!enabled ? (
+        // Paused on purpose: calm, and clear about how to bring calls back.
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-3 py-4 text-center">
+          <span className="relative">
+            <Glyph name="bell" className="size-8 text-line-strong" />
+            <span
+              className="absolute top-1/2 left-1/2 h-0.5 w-10 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-line-strong"
+              aria-hidden="true"
+            />
+          </span>
+          <p className="text-sm font-extrabold text-muted">{c.offTitle}</p>
+          <p className="max-w-56 text-xs leading-relaxed text-faint">{c.offSub}</p>
+        </div>
+      ) : next ? (
         <>
           <div className="shrink-0 pt-4 lg:short:pt-3">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -132,8 +211,15 @@ export function HelpCalls({
               {c.nextUp}
             </p>
           ) : null}
-          {/* This frame takes the height left under the hero; its size decides the rows. */}
-          <div ref={listRef} className="mt-1.5 min-h-0 flex-1 overflow-hidden">
+          {/* Wide: measured frame that folds overflow into MoreCalls.
+              Compact: scrolls smoothly inside the fixed active height. */}
+          <div
+            ref={compact ? undefined : listRef}
+            className={cn(
+              'mt-1.5 min-h-0 flex-1',
+              compact ? 'overflow-y-auto overscroll-contain pb-0.5' : 'overflow-hidden',
+            )}
+          >
             {/* popLayout: a leaving row steps out of the flow at once, so two rows never
                 share a slot (and get cut by the frame) while one is replaced. */}
             <ol className="relative flex flex-col gap-2">
@@ -166,6 +252,7 @@ export function HelpCalls({
           <p className="max-w-56 text-xs leading-relaxed text-faint">{c.emptySub}</p>
         </div>
       )}
+      {footer}
     </Card>
   );
 }
@@ -309,7 +396,7 @@ function CallRow({
           className={cn(
             'tnum flex shrink-0 flex-col items-center justify-center rounded-md font-black',
             hero
-              ? 'size-11 bg-help text-white @max-[19rem]/calls:size-9 dark:text-canvas'
+              ? 'size-11 bg-help text-white @max-[21rem]/calls:size-9 dark:text-canvas'
               : 'size-9 bg-help-soft text-help-ink',
           )}
         >
@@ -322,10 +409,12 @@ function CallRow({
           <GroupMarkBadge
             groupNo={group.groupNo}
             size={hero ? 'md' : 'sm'}
-            className={cn(hero && '@max-[19rem]/calls:size-8 @max-[19rem]/calls:text-base')}
+            className={cn(hero && '@max-[21rem]/calls:size-8 @max-[21rem]/calls:text-base')}
           />
         ) : null}
-        <span className="flex min-w-0 flex-col leading-tight">
+        {/* Takes the free width (its own container), so the group's name is never the
+            part that gives way to the おたすけ chip below it. */}
+        <span className="@container/who flex min-w-0 flex-1 flex-col leading-tight">
           <span
             className={cn(
               'tnum truncate font-extrabold text-ink',
@@ -334,8 +423,26 @@ function CallRow({
           >
             {label}
           </span>
-          <span className="tnum text-xs font-bold text-muted">
-            {c.waited(serverNow - (group.helpCalledAt ?? serverNow))}
+          <span className="tnum flex min-w-0 items-center gap-1.5 text-xs font-bold text-muted">
+            <span className="min-w-0 truncate">
+              {c.waited(serverNow - (group.helpCalledAt ?? serverNow))}
+            </span>
+            {/* A classmate from おたすけ隊 is already there: less urgent, never hidden. The
+                words show when the line has room for them next to the waiting time;
+                otherwise the glyph alone (its meaning stays in the label and tooltip). */}
+            {group.peerHelp?.status === 'helping' ? (
+              <span
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-unsure-soft px-1.5 py-px text-[11px] font-extrabold whitespace-nowrap text-unsure-ink"
+                aria-label={hostCopy.squad.callAssistedAria(group.peerHelp.helperName ?? '')}
+                title={hostCopy.squad.callAssisted}
+                role="img"
+              >
+                <Glyph name="helper" className="size-3.5 shrink-0" />
+                <span className="@max-[9.5rem]/who:hidden" aria-hidden="true">
+                  {hostCopy.squad.callAssisted}
+                </span>
+              </span>
+            ) : null}
           </span>
         </span>
       </button>
@@ -348,7 +455,14 @@ function CallRow({
         disabled={offline}
         aria-label={c.resolveAria(label)}
         onClick={() => onResolve(group.groupNo)}
-        icon={<Glyph name="check" className="size-4" />}
+        icon={
+          <Glyph
+            name="check"
+            // Phone-width panels keep the word and lose the check, so the hero's group
+            // name fits; still narrower (320px) it is the other way round.
+            className={cn('size-4', hero && '@min-[19rem]/calls:@max-[21rem]/calls:hidden')}
+          />
+        }
       >
         {/* Very narrow phones (320px): the button keeps its check and its name for screen
             readers, so the group label never gets squeezed out. */}

@@ -9,10 +9,10 @@ import { CompactSelect } from '@/components/ui/CompactSelect';
 import { Popover } from '@/components/ui/Popover';
 import type { GlyphName } from '@/components/icons/glyphs';
 import { cn } from '@/lib/cn';
-import type { GroupMemberView, GroupView, TeacherView } from '@/types/protocol';
+import type { GroupMemberView, GroupView, PeerHelpView, TeacherView } from '@/types/protocol';
 import { commonCopy } from '@/lib/commonCopy';
 import { hostCopy } from './copy';
-import { groupCardId, groupLabel, openCalls } from './logic';
+import { groupCardId, groupLabel, openCalls, recheckOpenFor } from './logic';
 import { PrivateName } from './privacy';
 
 /** From this many members a card spans two columns (members in two columns). */
@@ -37,10 +37,14 @@ export function GroupsGrid({
   groupSizeBusy,
   onToggleAvoidRepeat,
   avoidRepeatBusy,
+  onToggleSquad,
+  squadBusy,
   serverNow,
 }: {
   onToggleAvoidRepeat: (enabled: boolean) => void;
   avoidRepeatBusy: boolean;
+  onToggleSquad: (enabled: boolean) => void;
+  squadBusy: boolean;
   serverNow: number;
   className?: string;
   onGroupSize: (size: number | null) => void;
@@ -82,6 +86,8 @@ export function GroupsGrid({
           avoidRepeatBusy={avoidRepeatBusy}
           onToggleChat={onToggleChat}
           chatBusy={chatBusy}
+          onToggleSquad={onToggleSquad}
+          squadBusy={squadBusy}
         />
       </div>
       {phone ? (
@@ -176,6 +182,11 @@ function GroupCard({ group, place, serverNow, recheck, chat, onOpenChat }: CardP
           )}
         </span>
         {chat ? <ChatButton group={group} label={label} onOpenChat={onOpenChat} /> : null}
+        {/* おたすけ隊: a pill in the fixed header line, details in a floating panel —
+            asking, accepting or leaving never makes a card taller. */}
+        {group.peerHelp ? (
+          <PeerBadge peer={group.peerHelp} label={label} serverNow={serverNow} />
+        ) : null}
         <StateBadge group={group} place={place} serverNow={serverNow} />
       </h3>
       <ul
@@ -191,7 +202,7 @@ function GroupCard({ group, place, serverNow, recheck, chat, onOpenChat }: CardP
             key={`${member.name}-${i}`}
             member={member}
             done={group.done}
-            recheck={recheck && group.done}
+            recheck={recheck && recheckOpenFor(group, member)}
           />
         ))}
       </ul>
@@ -205,12 +216,14 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
   const [open, setOpen] = useState(false);
   const label = groupLabel(group);
   const panelId = useId();
+  // もう一回チェック is open per member (the class-wide group: one by one as they check off).
+  const rechecking = recheck ? group.members.filter((m) => recheckOpenFor(group, m)) : [];
   return (
     <li
       id={groupCardId(group.groupNo)}
       tabIndex={-1}
       className={cn(
-        'animate-fade-up scroll-mt-40 rounded-lg transition-[background-color,box-shadow] duration-(--duration-slow) ring-inset focus:outline-none',
+        'animate-fade-up scroll-mt-48 rounded-lg transition-[background-color,box-shadow] duration-(--duration-slow) ring-inset focus:outline-none',
         frame(group),
       )}
     >
@@ -220,7 +233,7 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={g.details(label)}
-        className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg py-2 pr-2.5 pl-2.5 text-left"
+        className="flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-lg py-2 pr-2.5 pl-2.5 text-left transition-colors active:bg-surface-2/80"
       >
         {group.groupType !== 'all_help' ? (
           <GroupMarkBadge
@@ -259,6 +272,10 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
             {group.messageCount}
           </span>
         ) : null}
+        {recheck && !open && rechecking.length > 0 ? (
+          <RowRecheckIndicators members={rechecking} />
+        ) : null}
+        {group.peerHelp ? <PeerMark peer={group.peerHelp} /> : null}
         <StateBadge group={group} place={place} serverNow={serverNow} compact />
         <ChevronDown
           className={cn(
@@ -270,12 +287,18 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
       </button>
       {open ? (
         <ul id={panelId} className="animate-fade-up px-3 pb-2.5">
+          {group.peerHelp ? (
+            <li className="mb-1 flex items-center gap-2 rounded-md bg-unsure-soft px-2 py-1.5 text-[13px] font-bold text-unsure-ink">
+              <Glyph name="helper" className="size-4 shrink-0" />
+              <PeerLine peer={group.peerHelp} />
+            </li>
+          ) : null}
           {group.members.map((member, i) => (
             <MemberLine
               key={`${member.name}-${i}`}
               member={member}
               done={group.done}
-              recheck={recheck && group.done}
+              recheck={recheck && recheckOpenFor(group, member)}
             />
           ))}
           {chat ? (
@@ -283,7 +306,7 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
               <button
                 type="button"
                 onClick={() => onOpenChat(group.groupNo)}
-                className="tnum inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-surface-2 text-sm font-bold text-ink-2 ring-1 ring-line transition-colors ring-inset active:bg-surface-3"
+                className="tnum inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-surface-2 text-sm font-bold text-ink-2 ring-1 ring-line transition-colors ring-inset active:bg-surface-3"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
                 {hostCopy.chat.openGroup(group.messageCount)}
@@ -296,7 +319,11 @@ function GroupRow({ group, place, serverNow, recheck, chat, onOpenChat }: CardPr
   );
 }
 
-/** A member: name, then the role as a quiet word (and the もう一回チェック face when done). */
+/**
+ * A member: name, then the role as a quiet word. Then their state: a small tick once they
+ * checked off 教え合い完了 (while the group still waits for others), the もう一回チェック
+ * face once that is open for them.
+ */
 function MemberLine({
   member,
   done,
@@ -307,8 +334,10 @@ function MemberLine({
   recheck: boolean;
 }) {
   const g = hostCopy.groups;
+  // Always 32px: room (27px) for every mark (tick, face, helper ≤ 24px) inside the padding
+  // and border, so a check-off never makes a card — and with it the grid row — taller.
   return (
-    <li className="flex min-h-8 items-center gap-2 border-t border-line/60 px-0.5 py-1 first:border-t-0">
+    <li className="flex min-h-8 items-center gap-2 border-t border-line/60 px-0.5 py-0.5 first:border-t-0">
       <PrivateName
         className={cn(
           'min-w-0 flex-1 truncate text-[15px] font-bold',
@@ -325,7 +354,19 @@ function MemberLine({
       >
         {g.roles[member.role]}
       </span>
-      {recheck ? <RecheckMark member={member} /> : null}
+      {member.squad !== 'off' ? <SquadMark member={member} /> : null}
+      {recheck ? (
+        <RecheckMark member={member} />
+      ) : !done && member.checked ? (
+        <span
+          role="img"
+          aria-label={g.memberChecked}
+          title={g.memberChecked}
+          className="grid size-6 shrink-0 animate-pop-in place-items-center text-ok"
+        >
+          <Glyph name="check" className="size-5.5" />
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -366,6 +407,144 @@ function ChatButton({
   );
 }
 
+/** おたすけ隊 for this group: who came (privacy-aware), or that a helper is being found. */
+function PeerLine({ peer }: { peer: PeerHelpView }) {
+  const s = hostCopy.squad;
+  if (peer.status === 'helping' && peer.helperName) {
+    return (
+      <span className="min-w-0 truncate">
+        {/* The name alone is blurred in privacy mode; the sentence stays readable. */}
+        <PrivateName>{peer.helperName}</PrivateName>
+        {s.badgeHelperAfter}
+      </span>
+    );
+  }
+  return (
+    <span className="min-w-0 truncate">
+      {peer.status === 'searching' ? s.badgeSearching : s.badgeWaiting}
+    </span>
+  );
+}
+
+/** Card header (h-9): a compact おたすけ隊 pill; the details float in a popover. */
+function PeerBadge({
+  peer,
+  label,
+  serverNow,
+}: {
+  peer: PeerHelpView;
+  label: string;
+  serverNow: number;
+}) {
+  const s = hostCopy.squad;
+  const status = s.status[peer.status];
+  return (
+    <Popover
+      label={`${label}${commonCopy.colon}${s.title}`}
+      width={280}
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label={s.badgeAria(label, status)}
+          title={s.badgeAria(label, status)}
+          className={cn(
+            'inline-flex h-7 shrink-0 animate-pop-in items-center gap-1 rounded-full pr-2.5 pl-1.5 text-xs font-extrabold whitespace-nowrap transition-colors @max-[17rem]/card:w-7 @max-[17rem]/card:justify-center @max-[17rem]/card:px-0',
+            peer.status === 'helping'
+              ? 'bg-unsure text-white hover:brightness-110 dark:text-canvas'
+              : peer.status === 'searching'
+                ? 'bg-unsure-soft text-unsure-ink ring-1 ring-unsure/40 ring-inset'
+                : 'bg-surface-2 text-muted ring-1 ring-line ring-inset',
+          )}
+        >
+          <Glyph
+            name="helper"
+            className={cn('size-4', peer.status === 'searching' && 'animate-pulse')}
+          />
+          <span className="@max-[17rem]/card:hidden" aria-hidden="true">
+            {status}
+          </span>
+        </button>
+      )}
+    >
+      <div className="flex flex-col gap-1.5 px-1">
+        <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink">
+          <Glyph name="helper" className="size-4.5 text-unsure" />
+          {s.title}
+          <span className="ml-auto rounded-full bg-unsure-soft px-2 py-0.5 text-[11px] text-unsure-ink">
+            {status}
+          </span>
+        </p>
+        <p className="text-sm font-bold text-ink-2">
+          <PeerLine peer={peer} />
+        </p>
+        <p className="tnum text-xs font-bold text-muted">
+          {peer.status === 'helping' && peer.since !== null
+            ? s.since(serverNow - peer.since)
+            : s.asked(serverNow - peer.requestedAt)}
+        </p>
+        <p className="text-xs text-faint">{s.detailsHint}</p>
+      </div>
+    </Popover>
+  );
+}
+
+/** Phones: the row is one button, so here only a mark (the details are in the open row). */
+function PeerMark({ peer }: { peer: PeerHelpView }) {
+  const s = hostCopy.squad;
+  const status = s.status[peer.status];
+  return (
+    <span
+      role="img"
+      aria-label={`${s.title}${commonCopy.colon}${status}`}
+      title={`${s.title}${commonCopy.colon}${status}`}
+      className={cn(
+        'grid size-7 shrink-0 animate-pop-in place-items-center rounded-full',
+        peer.status === 'helping'
+          ? 'bg-unsure text-white dark:text-canvas'
+          : 'bg-unsure-soft text-unsure-ink',
+      )}
+    >
+      <Glyph
+        name="helper"
+        className={cn('size-4', peer.status === 'searching' && 'animate-pulse')}
+      />
+    </span>
+  );
+}
+
+/** A home-group member in おたすけ隊: on the member's own line (they never leave it). */
+function SquadMark({ member }: { member: GroupMemberView }) {
+  const s = hostCopy.squad;
+  const label =
+    member.visitingGroupNo !== null
+      ? s.memberHelping(member.visitingGroupNo)
+      : member.squad === 'offered'
+        ? s.memberOffered
+        : s.memberStandby;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn(
+        'tnum inline-flex h-5 shrink-0 animate-pop-in items-center gap-0.5 rounded-full text-[11px] font-extrabold',
+        member.visitingGroupNo !== null
+          ? 'bg-unsure pr-1.5 pl-1 text-white dark:text-canvas'
+          : 'px-0.5 text-unsure',
+      )}
+    >
+      <Glyph
+        name="helper"
+        className={cn('size-4', member.squad === 'offered' && 'animate-pulse')}
+      />
+      {member.visitingGroupNo !== null ? (
+        <span aria-hidden="true">→{member.visitingGroupNo}</span>
+      ) : null}
+    </span>
+  );
+}
+
 /** 完了 or the place in the call queue, in one slot (never adds height). */
 function StateBadge({
   group,
@@ -397,7 +576,23 @@ function StateBadge({
       </span>
     );
   }
-  if (group.helpCalledAt === null || place === null) return null;
+  if (group.helpCalledAt === null || place === null) {
+    // 教え合い完了 needs everyone: once someone has checked off, a quiet "1/2" (never green —
+    // green means the whole group is done). A call takes this slot instead: it matters more.
+    if (group.checkedCount === 0 || group.memberCount < 2) return null;
+    const aria = g.checkedAria(group.checkedCount, group.memberCount);
+    return (
+      <span
+        role="img"
+        aria-label={aria}
+        title={aria}
+        className="tnum inline-flex h-7 shrink-0 animate-pop-in items-center gap-1 rounded-full bg-surface-2 pr-2.5 pl-1.5 text-xs font-extrabold whitespace-nowrap text-ink-2 ring-1 ring-line ring-inset"
+      >
+        <Glyph name="check" className="size-4 text-ok" />
+        <span aria-hidden="true">{g.checked(group.checkedCount, group.memberCount)}</span>
+      </span>
+    );
+  }
   const order = h.order(place);
   return (
     <span
@@ -410,6 +605,68 @@ function StateBadge({
         {place}
       </span>
       <span className={cn('sr-only', !compact && '@min-[17rem]/card:hidden')}>{order}</span>
+    </span>
+  );
+}
+
+/** Phones: compact inline もう一回チェック indicators on collapsed done rows. */
+function RowRecheckIndicators({ members }: { members: GroupMemberView[] }) {
+  const r = hostCopy.recheck;
+  const summary = r.member(
+    members.map((m) => (m.recheck === null ? r.pending : r.labels[m.recheck])).join(commonCopy.sep),
+  );
+  if (members.length <= 4) {
+    return (
+      <span
+        role="img"
+        aria-label={summary}
+        title={summary}
+        className="flex shrink-0 items-center gap-0.5"
+      >
+        {members.map((m, i) =>
+          m.recheck === null ? (
+            <span
+              key={`${m.name}-${i}`}
+              aria-hidden="true"
+              className="grid size-4.5 place-items-center rounded-full border-[1.5px] border-dashed border-line-strong"
+            >
+              <span className="size-1 rounded-full bg-faint" />
+            </span>
+          ) : (
+            <MoodFace key={`${m.name}-${i}`} mood={m.recheck} className="size-4.5 animate-pop-in" />
+          ),
+        )}
+      </span>
+    );
+  }
+  const counts = { help: 0, unsure: 0, ok: 0, pending: 0 };
+  for (const m of members) {
+    if (m.recheck === null) counts.pending += 1;
+    else counts[m.recheck] += 1;
+  }
+  return (
+    <span
+      role="img"
+      aria-label={summary}
+      title={summary}
+      className="tnum flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-ink-2"
+    >
+      {(['help', 'unsure', 'ok'] as const).map((mood) =>
+        counts[mood] > 0 ? (
+          <span key={mood} className="inline-flex items-center gap-0.5" aria-hidden="true">
+            <MoodFace mood={mood} className="size-4" />
+            {counts[mood]}
+          </span>
+        ) : null,
+      )}
+      {counts.pending > 0 ? (
+        <span className="inline-flex items-center gap-0.5 text-muted" aria-hidden="true">
+          <span className="grid size-4 place-items-center rounded-full border-[1.5px] border-dashed border-line-strong">
+            <span className="size-1 rounded-full bg-faint" />
+          </span>
+          {counts.pending}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -447,6 +704,8 @@ function GroupOptions({
   avoidRepeatBusy,
   onToggleChat,
   chatBusy,
+  onToggleSquad,
+  squadBusy,
 }: {
   view: TeacherView;
   offline: boolean;
@@ -456,9 +715,11 @@ function GroupOptions({
   avoidRepeatBusy: boolean;
   onToggleChat: (enabled: boolean) => void;
   chatBusy: boolean;
+  onToggleSquad: (enabled: boolean) => void;
+  squadBusy: boolean;
 }) {
   const o = hostCopy.groupOptions;
-  const ids = { size: useId(), avoid: useId(), chat: useId() };
+  const ids = { size: useId(), avoid: useId(), chat: useId(), squad: useId() };
   return (
     <Popover
       label={o.title}
@@ -468,7 +729,7 @@ function GroupOptions({
           type="button"
           {...props}
           className={cn(
-            'ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink',
+            'ml-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm bg-surface pr-2 pl-2.5 text-sm font-extrabold text-ink-2 shadow-soft ring-1 ring-line-strong transition-colors ring-inset hover:bg-surface-2 hover:text-ink sm:h-9',
           )}
         >
           <Glyph name="people" className="size-4.5 text-muted" />
@@ -497,7 +758,10 @@ function GroupOptions({
             options={hostCopy.groupSize.options.map((x) => ({
               value: x.value === null ? '' : String(x.value),
               label: x.label,
+              hint: x.title,
             }))}
+            columns={4}
+            lead
           />
         </OptionRow>
         <OptionRow
@@ -520,6 +784,20 @@ function GroupOptions({
             onChange={onToggleChat}
             labelledBy={ids.chat}
             loading={chatBusy}
+            disabled={offline}
+          />
+        </OptionRow>
+        <OptionRow
+          icon="helper"
+          labelId={ids.squad}
+          title={hostCopy.squad.label}
+          note={o.squadNote}
+        >
+          <SwitchButton
+            checked={view.helperSquadEnabled}
+            onChange={onToggleSquad}
+            labelledBy={ids.squad}
+            loading={squadBusy}
             disabled={offline}
           />
         </OptionRow>

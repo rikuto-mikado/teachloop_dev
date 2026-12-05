@@ -40,9 +40,13 @@ export function LessonSettings({
   onToggleSound,
   onToggleRecheck,
   onToggleAvoidRepeat,
+  onToggleHelpCall,
+  onToggleSquad,
   planLocked = false,
   className,
 }: {
+  onToggleHelpCall: (enabled: boolean) => void;
+  onToggleSquad: (enabled: boolean) => void;
   onToggleRecheck: (enabled: boolean) => void;
   onToggleAvoidRepeat: (enabled: boolean) => void;
   /** Demo: the plan is fixed. */
@@ -104,6 +108,7 @@ export function LessonSettings({
                     value: String(p),
                     label: formatDuration(p),
                   }))}
+                  columns={3}
                 />
               </span>
             ) : (
@@ -140,6 +145,40 @@ export function LessonSettings({
         />
 
         <SettingRow
+          icon="bell"
+          tone="help"
+          title={hostCopy.helpCall.label}
+          status={view.helpCallEnabled ? s.helpCallOn : s.helpCallOff}
+          info={hostCopy.helpCall.description}
+          control={(labelId) => (
+            <SwitchButton
+              checked={view.helpCallEnabled}
+              onChange={onToggleHelpCall}
+              labelledBy={labelId}
+              loading={busy === 'host.set_help_call'}
+              disabled={offline}
+            />
+          )}
+        />
+
+        <SettingRow
+          icon="helper"
+          tone="unsure"
+          title={hostCopy.squad.label}
+          status={view.helperSquadEnabled ? s.squadOn : s.squadOff}
+          info={hostCopy.squad.description}
+          control={(labelId) => (
+            <SwitchButton
+              checked={view.helperSquadEnabled}
+              onChange={onToggleSquad}
+              labelledBy={labelId}
+              loading={busy === 'host.set_helper_squad'}
+              disabled={offline}
+            />
+          )}
+        />
+
+        <SettingRow
           icon="people"
           tone="unsure"
           title={hostCopy.groupSize.label}
@@ -154,7 +193,10 @@ export function LessonSettings({
               options={hostCopy.groupSize.options.map((o) => ({
                 value: o.value === null ? '' : String(o.value),
                 label: o.label,
+                hint: o.title,
               }))}
+              columns={4}
+              lead
               large
             />
           )}

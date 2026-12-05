@@ -1,5 +1,6 @@
 import {
   TITLE_MAX_LEN,
+  type GroupMemberView,
   type GroupView,
   type RoundSummary,
   type SessionSummary,
@@ -19,9 +20,10 @@ export interface BarSegment {
   short: string;
 }
 
-/** Share of answered (rounded %), 0 when nobody answered. */
+/** Share of answered (rounded %, clamped to 0..100), 0 when nobody answered. */
 export function pctOfAnswered(n: number, answered: number): number {
-  return answered > 0 ? Math.round((n / answered) * 100) : 0;
+  if (answered <= 0 || n <= 0) return 0;
+  return Math.min(100, Math.round((n / answered) * 100));
 }
 
 /**
@@ -34,17 +36,21 @@ export function barSegments(
     'okNames' | 'unsureNames' | 'helpNames' | 'unansweredNames' | 'totalAnswered'
   >,
 ): BarSegment[] {
-  const answered = view.totalAnswered;
+  const okCount = view.okNames.length;
+  const unsureCount = view.unsureNames.length;
+  const helpCount = view.helpNames.length;
+  const countsTotal = okCount + unsureCount + helpCount;
+  const answered = Math.max(view.totalAnswered, countsTotal);
   const none = view.unansweredNames.length;
-  const barTotal = answered + none;
+  const barTotal = countsTotal + none;
   const widthOf = (n: number) => (barTotal > 0 ? (n / barTotal) * 100 : 0);
   const s = hostCopy.stats;
 
   const answeredSegs = (
     [
-      ['ok', view.okNames.length, s.segOk],
-      ['unsure', view.unsureNames.length, s.segUnsure],
-      ['help', view.helpNames.length, s.segHelp],
+      ['ok', okCount, s.segOk],
+      ['unsure', unsureCount, s.segUnsure],
+      ['help', helpCount, s.segHelp],
     ] as const
   ).map(([key, count, label]): BarSegment => {
     const width = widthOf(count);
@@ -74,7 +80,7 @@ export function averageOkRate(summary: SessionSummary): string {
     ok += r.ok;
     answered += r.answered;
   }
-  return answered > 0 ? `${Math.round((ok / answered) * 100)}%` : '-';
+  return answered > 0 ? `${pctOfAnswered(ok, answered)}%` : '-';
 }
 
 export function doneCell(round: RoundSummary): string {
@@ -106,6 +112,53 @@ export function openCalls(groups: GroupView[]): GroupView[] {
     .sort((a, b) => (a.helpCalledAt ?? 0) - (b.helpCalledAt ?? 0));
 }
 
+/** おたすけ隊 at a glance, derived from the groups (the server sends no separate list). */
+export interface SquadSummary {
+  /** On standby (incl. one being asked right now), with their home group. */
+  standby: { name: string; homeGroupNo: number; offered: boolean }[];
+  /** Visits under way: the visited group and who is there (still a member of `homeGroupNo`). */
+  helping: {
+    group: GroupView;
+    helperName: string;
+    homeGroupNo: number | null;
+    since: number | null;
+  }[];
+  /** Groups that asked and are still waiting for a helper, oldest first. */
+  requests: { group: GroupView; status: 'searching' | 'waiting'; requestedAt: number }[];
+}
+
+export function squadSummary(groups: GroupView[]): SquadSummary {
+  const standby: SquadSummary['standby'] = [];
+  const homes = new Map<number, number>();
+  for (const group of groups) {
+    for (const member of group.members) {
+      if (member.squad === 'standby' || member.squad === 'offered')
+        standby.push({
+          name: member.name,
+          homeGroupNo: group.groupNo,
+          offered: member.squad === 'offered',
+        });
+      if (member.visitingGroupNo !== null) homes.set(member.visitingGroupNo, group.groupNo);
+    }
+  }
+  const helping: SquadSummary['helping'] = [];
+  const requests: SquadSummary['requests'] = [];
+  for (const group of groups) {
+    const peer = group.peerHelp;
+    if (!peer) continue;
+    if (peer.status === 'helping')
+      helping.push({
+        group,
+        helperName: peer.helperName ?? '',
+        homeGroupNo: homes.get(group.groupNo) ?? null,
+        since: peer.since,
+      });
+    else requests.push({ group, status: peer.status, requestedAt: peer.requestedAt });
+  }
+  requests.sort((x, y) => x.requestedAt - y.requestedAt);
+  return { standby, helping, requests };
+}
+
 export function groupLabel(group: Pick<GroupView, 'groupNo' | 'groupType'>): string {
   return group.groupType === 'all_help'
     ? hostCopy.groups.allHelp
@@ -115,13 +168,24 @@ export function groupLabel(group: Pick<GroupView, 'groupNo' | 'groupType'>): str
 /** DOM id of a group card (the call bar scrolls to it). */
 export const groupCardId = (groupNo: number) => `group-card-${groupNo}`;
 
-/** もう一回チェック while MATCHED: members of finished groups, and how many answered it. */
+/**
+ * もう一回チェック is open for this member: they checked off and their group is done (in the
+ * class-wide group, their own check-off is enough). Mirrors the server's `Room.recheck_open`.
+ */
+export function recheckOpenFor(
+  group: Pick<GroupView, 'done' | 'groupType'>,
+  member: Pick<GroupMemberView, 'checked'>,
+): boolean {
+  return member.checked && (group.done || group.groupType === 'all_help');
+}
+
+/** もう一回チェック while MATCHED: members it is open for, and how many answered it. */
 export function recheckProgress(groups: GroupView[]): { asked: number; answered: number } {
   let asked = 0;
   let answered = 0;
   for (const group of groups) {
-    if (!group.done) continue;
     for (const member of group.members) {
+      if (!recheckOpenFor(group, member)) continue;
       asked += 1;
       if (member.recheck !== null) answered += 1;
     }

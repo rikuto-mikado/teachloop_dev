@@ -1,7 +1,15 @@
 import { ArrowDown, ArrowUp, Check, CornerDownLeft, Plus, Trash2 } from 'lucide-react';
 import { Glyph } from '@/components/icons/Glyph';
 import { AnimatePresence, m } from 'motion/react';
-import { useRef, useState, type ReactNode } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '@/components/ui/Button';
 import { useFeedback } from '@/components/ui/feedback-context';
 import { Modal } from '@/components/ui/Modal';
@@ -9,7 +17,14 @@ import { cn } from '@/lib/cn';
 import { PLAN_MAX_ITEMS, TITLE_MAX_LEN, type PlanItem } from '@/types/protocol';
 import { hostCopy } from './copy';
 import { cleanTitleInput } from './logic';
-import { newPlanItemId, splitPastedTitles } from './plan';
+import {
+  hasLineBreak,
+  insertedText,
+  newPlanItemId,
+  splitPastedTitles,
+  titlesFromClipboard,
+  toSingleLine,
+} from './plan';
 
 interface Row {
   id: string;
@@ -39,7 +54,9 @@ export function PlanEditor({
   const [initial, setInitial] = useState('');
   const [entry, setEntry] = useState('');
   const [saving, setSaving] = useState(false);
-  const addRef = useRef<HTMLInputElement | null>(null);
+  const addRef = useRef<HTMLTextAreaElement | null>(null);
+  const composing = useRef(false);
+  const hintId = useId();
 
   // Fresh draft on every open (derived state, no effect needed).
   const [wasOpen, setWasOpen] = useState(false);
@@ -59,17 +76,67 @@ export function PlanEditor({
   const dirty = serialize(rows) !== initial || cleanTitleInput(entry) !== '';
   const full = rows.length >= PLAN_MAX_ITEMS;
 
-  const add = (titles: string[]) => {
+  /**
+   * Append titles to the list. A typed entry clears the box; a pasted list (`keepEntry`)
+   * leaves whatever was half-typed there untouched, so no input is ever lost or merged.
+   */
+  const add = (titles: string[], { keepEntry = false } = {}) => {
     const cleaned = titles.map(cleanTitleInput).filter(Boolean);
     if (cleaned.length === 0) return;
-    const room = PLAN_MAX_ITEMS - rows.length;
-    if (cleaned.length > room) toast(c.full(PLAN_MAX_ITEMS), 'error');
-    const accepted = cleaned.slice(0, Math.max(0, room));
+    const room = Math.max(0, PLAN_MAX_ITEMS - rows.length);
+    const accepted = cleaned.slice(0, room);
     setRows((prev) => [
       ...prev,
       ...accepted.map((title) => ({ id: newPlanItemId(), title, usedInRound: null })),
     ]);
-    setEntry('');
+    if (!keepEntry) setEntry('');
+    // One typed question shows up right above the box; a batch (or a cut-off) is announced.
+    if (accepted.length < cleaned.length)
+      toast(
+        accepted.length > 0
+          ? c.addedCapped(accepted.length, PLAN_MAX_ITEMS)
+          : c.full(PLAN_MAX_ITEMS),
+        'error',
+      );
+    else if (accepted.length > 1) toast(c.added(accepted.length), 'success');
+  };
+
+  // The add box is a one-row <textarea>: unlike <input>, it never strips the line breaks of
+  // a paste (or of a mobile clipboard suggestion) before we can split them into questions.
+  const onEntryPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const data = e.clipboardData;
+    const titles = titlesFromClipboard(
+      data.getData('text/plain') || data.getData('text'),
+      data.getData('text/html'),
+    );
+    if (titles.length < 2) return; // one line: the browser inserts it, onChange tidies up
+    e.preventDefault();
+    add(titles, { keepEntry: true });
+  };
+
+  // Also catches multi-line insertions that fire no paste event (clipboard bars on phones).
+  const onEntryChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    if (!hasLineBreak(value)) {
+      // Mid-conversion (IME) text is left alone; the limit applies when it is confirmed.
+      setEntry(composing.current ? value : value.slice(0, TITLE_MAX_LEN));
+      return;
+    }
+    const lines = splitPastedTitles(insertedText(entry, value));
+    if (lines.length > 1) add(lines, { keepEntry: true });
+    // Only a line break came in (a keyboard's Enter that skipped keydown): submit.
+    else if (lines.length === 0) add([entry]);
+    else setEntry(toSingleLine(value).slice(0, TITLE_MAX_LEN));
+  };
+
+  const onEntryKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter') return;
+    // Enter that confirms a Japanese conversion must not submit. Safari ends the composition
+    // *before* this keydown (isComposing is already false); keyCode 229 is the only tell.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    e.preventDefault(); // a single-line field: Enter (and Shift+Enter) adds, never breaks
+    e.currentTarget.form?.requestSubmit();
   };
 
   const move = (index: number, delta: -1 | 1) => {
@@ -213,31 +280,42 @@ export function PlanEditor({
           add([entry]);
         }}
       >
-        <div className="relative min-w-0 flex-1">
-          <input
+        {/* The frame (ring, fill, padding) is this wrapper, not the textarea: a scrolling
+            textarea lets its own padding scroll away, so long text would run under the ↵
+            and up to the border. Here it clips cleanly inside the padding, like an input. */}
+        {/* A <label>: a tap on the padding still focuses the field. */}
+        <label className="flex h-12 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md bg-surface px-3 shadow-soft ring-2 ring-line transition-shadow ring-inset focus-within:ring-brand has-disabled:cursor-not-allowed has-disabled:opacity-60">
+          {/* Looks and behaves like a one-line input: no wrapping (scrolls sideways to the
+              caret), no resize handle, no scrollbar, Enter adds. No maxLength: it would cut a
+              multi-line insertion before it is split; each title is capped instead. */}
+          <textarea
             ref={addRef}
+            rows={1}
+            wrap="off"
             value={entry}
             disabled={full}
-            maxLength={TITLE_MAX_LEN}
-            onChange={(e) => setEntry(e.target.value)}
-            onPaste={(e) => {
-              const lines = splitPastedTitles(e.clipboardData.getData('text'));
-              if (lines.length > 1) {
-                e.preventDefault();
-                add(lines);
-              }
+            onChange={onEntryChange}
+            onPaste={onEntryPaste}
+            onKeyDown={onEntryKeyDown}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              composing.current = false;
+              setEntry(toSingleLine(e.currentTarget.value).slice(0, TITLE_MAX_LEN));
             }}
             placeholder={full ? c.full(PLAN_MAX_ITEMS) : c.addPlaceholder}
             aria-label={c.addPlaceholder}
+            aria-describedby={hintId}
             enterKeyHint="enter"
             autoComplete="off"
-            className="h-12 w-full rounded-md bg-surface px-3 pr-10 font-bold text-ink shadow-soft ring-2 ring-line outline-none ring-inset placeholder:text-sm placeholder:font-medium placeholder:text-faint focus:ring-brand disabled:opacity-60"
+            className="block h-6 min-w-0 flex-1 resize-none [scrollbar-width:none] overflow-x-auto overflow-y-hidden bg-transparent p-0 leading-6 font-bold whitespace-pre text-ink outline-none placeholder:text-sm placeholder:font-medium placeholder:text-faint disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden"
           />
           <CornerDownLeft
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-faint"
+            className="pointer-events-none size-4 shrink-0 text-faint"
             aria-hidden="true"
           />
-        </div>
+        </label>
         <Button
           type="submit"
           variant="secondary"
@@ -250,7 +328,7 @@ export function PlanEditor({
         </Button>
       </form>
       <p className="mt-2 flex items-center justify-between gap-3 text-xs font-bold text-faint">
-        <span>{c.pasteHint}</span>
+        <span id={hintId}>{c.pasteHint}</span>
         <span className="tnum shrink-0">
           {rows.length} / {PLAN_MAX_ITEMS}
         </span>

@@ -40,6 +40,7 @@ export const hostCopyEn: HostCopy = {
   lockedToast: 'Entry closed. Students who already joined can still reconnect.',
   unlockedToast: 'Entry reopened.',
   participants: (count: number, max: number) => `${count} / ${max}`,
+  participantsShort: (count: number) => `${count}`,
   connection: { open: 'Connected', reconnecting: 'Reconnecting…', connecting: 'Connecting…' },
   menu: 'More actions',
 
@@ -94,6 +95,8 @@ export const hostCopyEn: HostCopy = {
     timer: 'Timer',
     doneShort: 'Done',
     callsShort: 'Calls',
+    callsOff: 'Off',
+    callsOffAria: 'Calling the teacher is off (go to the list)',
     callsAria: (n: number) => (n === 0 ? 'No calls' : `${n} calls (go to the list)`),
     question: (n: number) => `Q${n}`,
   },
@@ -182,6 +185,9 @@ export const hostCopyEn: HostCopy = {
     group: (n: number) => `Group ${n}`,
     allHelp: 'Whole class with the teacher',
     done: 'Done',
+    checked: (checked: number, total: number) => `${checked}/${total}`,
+    checkedAria: (checked: number, total: number) => `${checked} of ${total} checked off`,
+    memberChecked: 'Checked off',
     roles: { teach: 'Teach', learn: 'Learn', share: 'Check' },
     count: (groups: number, people: number) => `${groups} groups · ${people} students`,
     groupWord: 'Group',
@@ -201,6 +207,10 @@ export const hostCopyEn: HostCopy = {
     studentsTitle: 'Answers by student',
     studentsNote: 'How each student rated their understanding per question (– = no answer).',
     studentColumn: 'Name',
+    showNames: 'Show names',
+    showNamesHint: 'Show student names (printouts and the CSV always include them)',
+    namesHiddenByPrivacy: 'Names hidden while projector mode is on',
+    nameHidden: 'Name (hidden)',
     choiceLabel: { ok: 'Got it', unsure: 'Mostly', help: 'Help' },
     noAnswer: '–',
     download: 'Download CSV',
@@ -247,6 +257,9 @@ export const hostCopyEn: HostCopy = {
     cancel: 'Cancel',
     saved: 'Question list saved',
     full: (max: number) => `The list holds up to ${max} questions`,
+    added: (n: number) => `Added ${plural(n, 'question')}`,
+    addedCapped: (n: number, max: number) =>
+      `Added ${plural(n, 'question')}. The list holds up to ${max}, so the rest were left out.`,
     discardConfirm: {
       title: 'Close without saving?',
       description: 'Your changes to the question list will be lost.',
@@ -281,6 +294,7 @@ export const hostCopyEn: HostCopy = {
     sizeNote: 'Applies when you reshuffle',
     avoidNote: 'Applies when you reshuffle',
     chatNote: 'Group members can message each other',
+    squadNote: 'Students who are done can go help groups still working',
   },
 
   groupSize: {
@@ -314,6 +328,10 @@ export const hostCopyEn: HostCopy = {
     avoidRepeatOff: 'Off (random every time)',
     soundOn: 'Play on students’ phones',
     soundOff: 'Off',
+    helpCallOn: 'Students can call you with a button',
+    helpCallOff: 'Off (students raise their hands)',
+    squadOn: 'Finished students help groups still working',
+    squadOff: 'Off',
     planNext: (title: string) => `Next: ${title}`,
     planEmpty: 'Add your questions before class',
     planDone: 'All asked',
@@ -343,8 +361,68 @@ export const hostCopyEn: HostCopy = {
     applyOnRematch: '“Avoid repeat pairs” changed. It applies when you reshuffle.',
   },
 
+  helpCall: {
+    label: 'Call the teacher',
+    description:
+      'During peer teaching, students can tap “Call the teacher”. Calls line up in the order they came. Turn it off and the button disappears from students’ screens. You can switch it any time in class, right in the calls list.',
+    on: 'Calling the teacher is on',
+    off: 'Calling the teacher is off',
+    switchAria: 'Let students call the teacher',
+    offConfirm: (n: number) => ({
+      title: 'Turn off calling the teacher?',
+      description:
+        n === 1 ? 'The 1 open call will be closed.' : `The ${n} open calls will be closed.`,
+      confirmLabel: 'Turn off',
+    }),
+  },
+
+  squad: {
+    label: 'Helper Squad',
+    description:
+      'Students whose group is done can join the Helper Squad and go help groups still working. When a group taps “Call a Peer Helper”, one helper on standby is asked. If they say no, or don’t answer within 15 seconds, the next helper is asked. One helper per group at a time. Helpers stay members of their own group.',
+    on: 'Helper Squad is on',
+    off: 'Helper Squad is off',
+    offConfirm: (n: number) => ({
+      title: 'Turn off the Helper Squad?',
+      description:
+        n === 1
+          ? 'The 1 open request or visit will end.'
+          : `All ${n} open requests and visits will end.`,
+      confirmLabel: 'Turn off',
+    }),
+    title: 'Helper Squad',
+    standby: 'Standby',
+    helping: 'Helping',
+    searching: 'Finding',
+    countUnit: '',
+    summaryAria: (standby: number, helping: number, searching: number) =>
+      `Helper Squad: ${standby} on standby, ${helping} helping, ${searching} finding a helper (details)`,
+    detailsTitle: 'Helper Squad',
+    detailsHint: 'Helpers stay members of their own group',
+    assignments: 'Helping now',
+    requests: 'Groups waiting for a helper',
+    standbyList: 'On standby',
+    noneYet: 'Nobody yet',
+    idle: 'Students from finished groups show up here',
+    status: { searching: 'Asking', waiting: 'Waiting', helping: 'Helping' },
+    badgeAria: (label: string, status: string) => `${label}: Helper Squad ${status} (details)`,
+    badgeHelperAfter: ' is helping',
+    badgeSearching: 'Asking a helper on standby',
+    badgeWaiting: 'The next helper who frees up will be asked',
+    since: (ms: number) => (ms < 60_000 ? 'since just now' : `for ${Math.floor(ms / 60_000)} min`),
+    asked: (ms: number) => (ms < 60_000 ? 'just now' : `${Math.floor(ms / 60_000)} min ago`),
+    memberStandby: 'Helper Squad · standby',
+    memberOffered: 'Helper Squad · being asked',
+    memberHelping: (n: number) => `Helping Group ${n}`,
+    callAssisted: 'Helper there',
+    callAssistedAria: (name: string) => `${name} (Helper Squad) is with them`,
+  },
+
   helpCalls: {
     title: 'Calling the teacher',
+    offTitle: 'Calls are off',
+    offSub: 'Turn them on and students’ calls arrive here',
+    offShort: 'Off · turn on to receive calls',
     count: (n: number) => (n === 1 ? '1 group' : `${n} groups · in call order`),
     resolve: 'Handled',
     resolveAria: (label: string) => `Mark ${label}’s call as handled`,
@@ -395,10 +473,12 @@ export const hostCopyEn: HostCopy = {
     fixed: 'Demo question',
     fixedNote: 'Questions are fixed in the demo. Just keep going.',
     finish: 'End class and see the summary',
+    /** Phone dock: room for two buttons side by side. */
+    finishShort: 'End class',
     lastHint: 'That was the last demo question. End the class to see the summary.',
     planLocked: 'Can’t be changed in the demo',
     bannerBody:
-      '30 simulated students join, answer and teach each other automatically. Scan the QR code with your phone to join as a student yourself.',
+      '30 simulated students join, answer, teach each other and help as the Helper Squad automatically. Scan the QR code with your phone to join as a student yourself.',
     end: 'End demo',
     endConfirm: {
       title: 'End the demo?',

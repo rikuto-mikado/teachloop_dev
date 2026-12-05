@@ -139,6 +139,7 @@ export function TimerControl({
                 disabled={disabled}
                 onChange={(v) => onSettings(autoStart, Number(v))}
                 options={t.presets.map((p) => ({ value: String(p), label: formatDuration(p) }))}
+                columns={3}
               />
             </div>
             <label className="mt-2.5 flex cursor-pointer items-center gap-2 px-0.5 text-[13px] font-bold text-ink-2 lg:short:mt-2">

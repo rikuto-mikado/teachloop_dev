@@ -34,8 +34,8 @@ export interface TimerActions {
  * of the groups done, everyone done, or time up), then lights up in the brand colour — the
  * only brand-coloured thing on the screen.
  *
- * Wide: a single row above the groups. Phones: a sticky status strip (progress, timer,
- * calls) and a dock at the bottom edge with the actions, within thumb reach.
+ * Wide: a single row above the groups. Phones: a status strip (progress, timer, calls) that
+ * scrolls away with the page, and a dock at the bottom edge with the actions (thumb reach).
  * The next question's title is confirmed in a dialog, so it never takes room in class.
  */
 export function ClassBar({
@@ -70,6 +70,7 @@ export function ClassBar({
   useTimeUpBell(countdown);
 
   const matched = view.status === 'MATCHED';
+  const recheck = matched && view.recheckEnabled ? recheckProgress(view.groups) : null;
   const draft = useTitleDraft(view, locked);
   const readiness = matched
     ? nextReadiness(view.doneGroups, view.groups.length, countdown?.expired ?? false)
@@ -119,18 +120,20 @@ export function ClassBar({
 
   const lit = readiness !== null;
   const size = 'lg';
+  // Phones: two actions share ~340px of dock, so they trade the roomy lg padding for label room.
+  const dockPad = !wide && 'px-4';
   const actions: ReactNode = !matched ? (
     <Button
       size={size}
       variant="primary"
-      className={cn(wide ? 'min-w-64' : 'flex-1')}
+      className={cn(wide ? 'min-w-64' : ['min-w-0 flex-1', dockPad])}
       loading={busy === 'host.match'}
       disabled={disabled || view.totalAnswered === 0}
       onClick={match}
       aria-describedby={hintId}
       icon={<Glyph name="pair" className="size-6" />}
     >
-      {c.match}
+      <span className="truncate">{c.match}</span>
     </Button>
   ) : (
     <>
@@ -145,7 +148,7 @@ export function ClassBar({
         className={cn(
           wide
             ? '@max-[66rem]/bar:w-14 @max-[66rem]/bar:px-0'
-            : 'max-[359px]:w-14 max-[359px]:px-0',
+            : [dockPad, 'max-[359px]:w-14 max-[359px]:px-0'],
         )}
         icon={<Glyph name="shuffle" className="size-5" />}
       >
@@ -157,14 +160,18 @@ export function ClassBar({
         <Button
           size={size}
           variant={lit ? 'primary' : 'dark'}
-          className={cn(wide ? 'min-w-60' : 'min-w-0 flex-1')}
+          className={cn(wide ? 'min-w-60' : ['min-w-0 flex-1', dockPad])}
           loading={busy === 'host.end'}
           disabled={disabled}
           onClick={() => endLesson(false)}
           aria-describedby={hintId}
+          title={hostCopy.demo.finish}
           icon={<Glyph name="flag" className="size-5" />}
         >
-          <span className="truncate">{hostCopy.demo.finish}</span>
+          {/* Phones: the short label never clips; the hint it points to says the rest. */}
+          <span className="truncate">
+            {wide ? hostCopy.demo.finish : hostCopy.demo.finishShort}
+          </span>
         </Button>
       ) : (
         <Button
@@ -172,7 +179,7 @@ export function ClassBar({
           variant={lit ? 'primary' : 'secondary'}
           silent={!lit}
           className={cn(
-            wide ? 'min-w-52' : 'min-w-0 flex-1',
+            wide ? 'min-w-52' : ['min-w-0 flex-1', dockPad],
             // Ready: a soft halo, once, so the change is noticed without a sound.
             lit && 'animate-pop-in ring-4 ring-brand/20',
           )}
@@ -182,7 +189,7 @@ export function ClassBar({
           aria-describedby={hintId}
           icon={<Glyph name="next" className="size-5" />}
         >
-          {cb.next}
+          <span className="truncate">{cb.next}</span>
         </Button>
       )}
     </>
@@ -194,7 +201,9 @@ export function ClassBar({
         variant="glass"
         className={cn(
           '@container/bar print:hidden',
-          wide ? 'px-5 py-3.5' : 'sticky top-2 z-20 px-3.5 pt-3 pb-3',
+          // Phones: scrolls away with the page so the groups get the whole screen; the
+          // actions stay within thumb reach in the dock.
+          wide ? 'px-5 py-3.5' : 'px-3.5 py-2.5',
         )}
       >
         <div className="flex items-center gap-4">
@@ -239,18 +248,23 @@ export function ClassBar({
 
         {!wide ? (
           matched ? (
-            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-              <DoneTile view={view} />
-              <TimerTile
-                view={view}
-                countdown={countdown}
-                clockOffset={clockOffset}
-                busy={busy}
-                offline={offline}
-                timer={timer}
-              />
-              <CallsTile count={callCount} onJump={onJumpToCalls} />
-            </div>
+            <>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                <DoneTile view={view} />
+                <TimerTile
+                  view={view}
+                  countdown={countdown}
+                  clockOffset={clockOffset}
+                  busy={busy}
+                  offline={offline}
+                  timer={timer}
+                />
+                <CallsTile count={callCount} off={!view.helpCallEnabled} onJump={onJumpToCalls} />
+              </div>
+              {recheck && recheck.asked > 0 ? (
+                <RecheckStrip answered={recheck.answered} asked={recheck.asked} />
+              ) : null}
+            </>
           ) : (
             <Meter view={view} className="mt-2.5 w-full" />
           )
@@ -380,6 +394,38 @@ function TileLabel({ children }: { children: ReactNode }) {
   return <span className="truncate text-[11px] leading-tight font-extrabold">{children}</span>;
 }
 
+/** Phones: compact もう一回チェック progress strip inside the class bar. */
+function RecheckStrip({ answered, asked }: { answered: number; asked: number }) {
+  const cb = hostCopy.classBar;
+  const all = asked > 0 && answered >= asked;
+  return (
+    <div
+      className={cn(
+        'mt-2 flex items-center justify-between gap-2.5 rounded-md px-2.5 py-1.5 ring-1 transition-colors ring-inset',
+        all ? 'bg-ok-soft/75 text-ok-ink ring-ok/35' : 'bg-surface/90 text-ink-2 ring-line',
+      )}
+      aria-live="polite"
+      aria-label={hostCopy.recheck.progressAria(answered, asked)}
+    >
+      <span className="tnum truncate text-xs font-extrabold" aria-hidden="true">
+        {cb.recheck(answered, asked)}
+      </span>
+      <span
+        className="block h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-surface-3"
+        aria-hidden="true"
+      >
+        <span
+          className={cn(
+            'block h-full rounded-full transition-[width,background-color] duration-500 ease-(--ease-out-soft)',
+            all ? 'bg-ok' : 'bg-ink-2/65',
+          )}
+          style={{ width: `${Math.min(100, (answered / asked) * 100)}%` }}
+        />
+      </span>
+    </div>
+  );
+}
+
 function DoneTile({ view }: { view: TeacherView }) {
   const cb = hostCopy.classBar;
   const total = view.groups.length;
@@ -441,6 +487,7 @@ function TimerTile({
           aria-label={clock && !countdown?.expired ? cb.timerAria(clock) : cb.timerIdleAria}
           className={cn(
             TILE,
+            'active:scale-[0.98]',
             warn
               ? 'bg-help-soft text-help-ink ring-help/50'
               : 'bg-surface text-muted ring-line active:bg-surface-2',
@@ -480,7 +527,16 @@ function TimerTile({
   );
 }
 
-function CallsTile({ count, onJump }: { count: number; onJump: () => void }) {
+function CallsTile({
+  count,
+  off,
+  onJump,
+}: {
+  count: number;
+  /** 先生をよぶ is off: says so, and still jumps to the calls card (its switch is there). */
+  off: boolean;
+  onJump: () => void;
+}) {
   const cb = hostCopy.classBar;
   const h = hostCopy.helpCalls;
   const active = count > 0;
@@ -488,12 +544,12 @@ function CallsTile({ count, onJump }: { count: number; onJump: () => void }) {
     <button
       type="button"
       onClick={onJump}
-      disabled={!active}
-      aria-label={cb.callsAria(count)}
+      disabled={!active && !off}
+      aria-label={off ? cb.callsOffAria : cb.callsAria(count)}
       className={cn(
         TILE,
         active
-          ? 'bg-help text-white ring-help dark:text-canvas'
+          ? 'bg-help text-white ring-help active:scale-[0.98] dark:text-canvas'
           : 'bg-surface text-muted ring-line disabled:cursor-default',
       )}
     >
@@ -507,12 +563,21 @@ function CallsTile({ count, onJump }: { count: number; onJump: () => void }) {
         />
         {cb.callsShort}
       </TileLabel>
-      <span className="tnum truncate" aria-hidden="true">
-        <b className={cn('text-lg leading-tight font-extrabold', !active && 'text-faint')}>
-          {count}
-        </b>
-        <span className="text-xs font-bold"> {h.countUnit}</span>
-      </span>
+      {off ? (
+        <span
+          className="truncate text-lg leading-tight font-extrabold text-faint"
+          aria-hidden="true"
+        >
+          {cb.callsOff}
+        </span>
+      ) : (
+        <span className="tnum truncate" aria-hidden="true">
+          <b className={cn('text-lg leading-tight font-extrabold', !active && 'text-faint')}>
+            {count}
+          </b>
+          <span className="text-xs font-bold"> {h.countUnit}</span>
+        </span>
+      )}
     </button>
   );
 }
@@ -631,12 +696,17 @@ function NextQuestionDialog({
         <Button
           variant="ghost"
           block
+          // A long, consequential label: wraps onto two balanced lines on narrow phones,
+          // never clipped. The flag sits inline so it stays beside the first word.
+          className="h-auto min-h-11 py-2.5 leading-snug whitespace-normal"
           loading={busy === 'host.end'}
           disabled={disabled}
           onClick={onEnd}
-          icon={<Glyph name="flag" className="size-4" />}
         >
-          {cb.endInstead}
+          <span className="text-center text-balance">
+            <Glyph name="flag" className="mr-1.5 inline size-4 align-[-0.15em]" />
+            {cb.endInstead}
+          </span>
         </Button>
       </form>
     </Modal>

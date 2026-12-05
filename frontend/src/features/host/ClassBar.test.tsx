@@ -27,6 +27,8 @@ const view = (over: Partial<TeacherView> = {}): TeacherView => ({
   groupSize: null,
   avoidRepeat: false,
   recheckEnabled: false,
+  helpCallEnabled: true,
+  helperSquadEnabled: false,
   soundEnabled: true,
   timerSettings: { autoStart: false, seconds: 180 },
   timer: null,
@@ -38,12 +40,29 @@ const group = (groupNo: number, done = false): GroupView => ({
   groupNo,
   groupType: 'teach_pair',
   done,
+  checkedCount: done ? 2 : 0,
+  memberCount: 2,
   members: [
-    { name: `t${groupNo}`, role: 'teach', recheck: null },
-    { name: `l${groupNo}`, role: 'learn', recheck: null },
+    {
+      name: `t${groupNo}`,
+      role: 'teach',
+      checked: done,
+      recheck: null,
+      squad: 'off',
+      visitingGroupNo: null,
+    },
+    {
+      name: `l${groupNo}`,
+      role: 'learn',
+      checked: done,
+      recheck: null,
+      squad: 'off',
+      visitingGroupNo: null,
+    },
   ],
   messageCount: 0,
   helpCalledAt: null,
+  peerHelp: null,
 });
 
 const timer = {
@@ -194,7 +213,69 @@ describe('ClassBar — readiness', () => {
   it('demo: after the last question the action ends the lesson', async () => {
     const act = setup(view({ plan: [{ id: 'd1', title: '一次関数', usedInRound: 1 }] }), true);
     expect(screen.queryByRole('button', { name: '次の問題へ' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /授業を終了してまとめを見る/ }));
+    // Phone dock: a short label that never clips; the full wording is the tooltip.
+    const finish = screen.getByRole('button', { name: '授業を終了' });
+    expect(finish).toHaveAttribute('title', '授業を終了してまとめを見る');
+    await userEvent.click(finish);
     expect(act).toHaveBeenCalledWith({ type: 'host.end' }, undefined);
+  });
+});
+
+describe('ClassBar — mobile recheck progress', () => {
+  it('shows 「もう一回チェック X / Y人」 in the mobile class bar when enabled and asked > 0', () => {
+    const doneGroup: GroupView = {
+      groupNo: 1,
+      groupType: 'teach_pair',
+      done: true,
+      checkedCount: 2,
+      memberCount: 2,
+      members: [
+        {
+          name: 't1',
+          role: 'teach',
+          checked: true,
+          recheck: 'ok',
+          squad: 'off',
+          visitingGroupNo: null,
+        },
+        {
+          name: 'l1',
+          role: 'learn',
+          checked: true,
+          recheck: null,
+          squad: 'off',
+          visitingGroupNo: null,
+        },
+      ],
+      messageCount: 0,
+      helpCalledAt: null,
+      peerHelp: null,
+    };
+    setup(
+      view({
+        recheckEnabled: true,
+        helpCallEnabled: true,
+        helperSquadEnabled: false,
+        groups: [doneGroup, group(2, false)],
+        doneGroups: 1,
+      }),
+    );
+    expect(screen.getByText('もう一回チェック 1 / 2人')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('教え合いが終わった2人のうち、1人がもう一回チェックに答えました'),
+    ).toBeInTheDocument();
+  });
+
+  it('hides mobile recheck progress when disabled or when no group has finished yet', () => {
+    setup(
+      view({
+        recheckEnabled: true,
+        helpCallEnabled: true,
+        helperSquadEnabled: false,
+        groups: [group(1, false)],
+        doneGroups: 0,
+      }),
+    );
+    expect(screen.queryByText(/もう一回チェック/)).not.toBeInTheDocument();
   });
 });

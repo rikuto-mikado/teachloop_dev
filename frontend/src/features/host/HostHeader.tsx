@@ -1,13 +1,4 @@
-import {
-  Copy,
-  Languages,
-  SunMoon,
-  Lock,
-  LockOpen,
-  MoreHorizontal,
-  Users,
-  XCircle,
-} from 'lucide-react';
+import { Copy, Lock, LockOpen, MoreHorizontal, Users, XCircle } from 'lucide-react';
 import { Glyph } from '@/components/icons/Glyph';
 import { Link } from 'react-router';
 import { LogoMark } from '@/components/Logo';
@@ -22,22 +13,13 @@ import { hostCopy, statusGlyph, statusLabel, statusShort } from './copy';
 import type { BusyKey } from './HostConsole';
 import { formatRoomCode } from './logic';
 import { commonCopy } from '@/lib/commonCopy';
-import { LanguageSwitch } from '@/components/LanguageSwitch';
-import { getLang, setLang } from '@/lib/i18n';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
-import { setTheme, useTheme, type ThemeChoice } from '@/lib/theme';
 
 const PILL: Record<Status, string> = {
   WAITING: 'bg-surface-3 text-ink-2',
   ANSWERING: 'bg-unsure-soft text-unsure-ink',
   MATCHED: 'bg-ok-soft text-ok-ink',
   ENDED: 'bg-danger-soft text-danger-ink',
-};
-
-const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = {
-  system: 'light',
-  light: 'dark',
-  dark: 'system',
 };
 
 export function HostHeader({
@@ -80,29 +62,31 @@ export function HostHeader({
   onToggleLock: (locked: boolean) => void;
   onCloseRoom: () => void;
 }) {
-  const theme = useTheme();
   const wide = useMediaQuery(WIDE_QUERY);
   const offline = !view || connection !== 'open';
   // In class on phones and tablets the room tools live in the ⋯ menu (wide: icons).
   const toolsInMenu = inClass && !wide;
   const locked = view?.isLocked ?? false;
   const full = view ? view.participantCount >= view.maxParticipants : false;
+  // The 30-bot demo: closing the room *is* ending the demo, so say so.
+  const closeLabel = demo ? hostCopy.demo.end : hostCopy.misc.closeRoom;
   return (
     <header
       className={cn(
         'glass-bar top-0 z-20 border-b border-line/70 print:hidden',
-        // In class on phones the class bar is the sticky part (progress, timer, calls).
+        // In class on phones and tablets nothing sticks at the top: the groups get the whole
+        // screen and the actions wait in the bottom dock.
         inClass ? 'lg:sticky' : 'sticky',
       )}
     >
       <div className="safe-px mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 py-2.5 sm:gap-3 sm:py-3 lg:gap-2 lg:px-8 lg:py-2">
-        <div className="flex items-center gap-x-2.5 gap-y-3 min-[360px]:gap-x-3 sm:flex-wrap sm:gap-x-4">
+        <div className="flex items-center gap-x-2 gap-y-3 min-[360px]:gap-x-2.5 sm:flex-wrap sm:gap-x-4">
           <Link
             to="/"
             className="shrink-0 rounded-sm transition-transform active:scale-95"
             aria-label={commonCopy.logoHome}
           >
-            <LogoMark className="size-9" />
+            <LogoMark className="size-8 sm:size-9" />
           </Link>
 
           <div className="flex items-baseline gap-2">
@@ -110,7 +94,7 @@ export function HostHeader({
               {hostCopy.roomCodeLabel}
             </span>
             <span
-              className="tnum text-2xl leading-none font-extrabold tracking-[0.04em] whitespace-nowrap text-ink min-[360px]:text-[1.75rem] sm:text-4xl"
+              className="tnum text-xl leading-none font-extrabold tracking-[0.04em] whitespace-nowrap text-ink min-[400px]:text-2xl sm:text-4xl"
               aria-label={`${hostCopy.roomCodeLabel} ${roomCode}`}
             >
               {formatRoomCode(roomCode)}
@@ -130,41 +114,37 @@ export function HostHeader({
               <StatusPills view={view} locked={locked} />
             </span>
           )}
-          {/* Phones have no room for it; 部屋を閉じる in the ⋯ menu ends the demo there. */}
+          {/* Phones have no room for it; デモを終了 in the ⋯ menu ends the demo there. */}
           {demo && inClass ? (
             <span className="hidden sm:contents">
               <DemoPill onEnd={onEndDemo} />
             </span>
           ) : null}
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2">
             <ConnectionDot state={connection} />
-            {inClass ? (
-              wide ? (
-                <RoomTools
-                  locked={locked}
-                  privacy={privacy}
-                  soundOn={soundOn}
-                  busy={busy}
-                  offline={offline}
-                  onToggleLock={onToggleLock}
-                  onShowQr={onShowQr}
-                  onCopyInvite={onCopyInvite}
-                  onToggleSound={onToggleSound}
-                  onTogglePrivacy={onTogglePrivacy}
-                />
-              ) : null
-            ) : (
-              <>
-                <ThemeSwitch className="hidden size-10 sm:grid" />
-                <LanguageSwitch compact className="hidden h-10 sm:inline-flex" />
-              </>
-            )}
+            {inClass && wide ? (
+              <RoomTools
+                locked={locked}
+                privacy={privacy}
+                soundOn={soundOn}
+                busy={busy}
+                offline={offline}
+                onToggleLock={onToggleLock}
+                onShowQr={onShowQr}
+                onCopyInvite={onCopyInvite}
+                onToggleSound={onToggleSound}
+                onTogglePrivacy={onTogglePrivacy}
+              />
+            ) : null}
+            {/* No language switch here (#20): switching mid-lesson reflows every label in
+                the console. The home page has it. */}
+            <ThemeSwitch className="size-8 sm:size-9 lg:size-10" />
             <button
               type="button"
               onClick={onShowParticipants}
               className={cn(
-                'tnum inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-[15px] font-extrabold whitespace-nowrap ring-1 transition-colors ring-inset sm:px-3',
+                'tnum inline-flex h-8 items-center gap-1.5 rounded-sm px-2 text-xs font-extrabold whitespace-nowrap ring-1 transition-colors ring-inset min-[360px]:text-[13px] sm:h-9 sm:px-3 sm:text-[15px] lg:h-10',
                 full
                   ? 'bg-help-soft text-help-ink ring-help/40'
                   : 'text-ink ring-line-strong hover:bg-surface-2',
@@ -174,87 +154,96 @@ export function HostHeader({
                 view?.maxParticipants ?? 50,
               )}
             >
-              <Users className="hidden size-4 min-[360px]:block" aria-hidden="true" />
+              <Users className="hidden size-4 min-[420px]:block" aria-hidden="true" />
+              {/* 320px phones: the count alone (the limit is in the label, and a full room
+                  still turns orange); one of the two spans is always display:none. */}
               <span aria-live="polite">
-                {hostCopy.participants(view?.participantCount ?? 0, view?.maxParticipants ?? 50)}
+                <span className="max-[359px]:hidden">
+                  {hostCopy.participants(view?.participantCount ?? 0, view?.maxParticipants ?? 50)}
+                </span>
+                <span className="hidden max-[359px]:inline">
+                  {hostCopy.participantsShort(view?.participantCount ?? 0)}
+                </span>
               </span>
             </button>
-            <Menu
-              label={hostCopy.menu}
-              trigger={<MoreHorizontal className="size-5" aria-hidden="true" />}
-              items={[
-                ...(toolsInMenu
-                  ? [
-                      {
-                        label: hostCopy.showQr,
-                        icon: <Glyph name="phoneQr" className="size-4" />,
-                        onSelect: onShowQr,
-                      },
-                      {
-                        label: hostCopy.copyInvite,
-                        icon: <Copy className="size-4" aria-hidden="true" />,
-                        onSelect: onCopyInvite,
-                      },
-                      {
-                        label: locked ? hostCopy.unlock : hostCopy.lock,
-                        icon: locked ? (
-                          <LockOpen className="size-4" aria-hidden="true" />
-                        ) : (
-                          <Lock className="size-4" aria-hidden="true" />
-                        ),
-                        onSelect: () => {
-                          if (!offline) onToggleLock(!locked);
+            {inClass ? (
+              <Menu
+                label={hostCopy.menu}
+                triggerClassName="size-8 sm:size-9 lg:size-10"
+                trigger={<MoreHorizontal className="size-5" aria-hidden="true" />}
+                items={[
+                  ...(toolsInMenu
+                    ? [
+                        {
+                          label: hostCopy.showQr,
+                          icon: <Glyph name="phoneQr" className="size-4" />,
+                          onSelect: onShowQr,
                         },
-                      },
-                      {
-                        label: soundOn ? hostCopy.sound.deviceOn : hostCopy.sound.deviceOff,
-                        icon: <Glyph name={soundOn ? 'soundOn' : 'soundOff'} className="size-4" />,
-                        onSelect: onToggleSound,
-                      },
-                      {
-                        label: privacy ? hostCopy.privacyOn : hostCopy.privacyOff,
-                        icon: <Glyph name={privacy ? 'eyeOff' : 'eye'} className="size-4" />,
-                        onSelect: onTogglePrivacy,
-                      },
-                    ]
-                  : []),
-                ...(inClass
-                  ? [
-                      {
-                        section: true,
-                        label: hostCopy.classMenu.end,
-                        icon: <Glyph name="flag" className="size-4" />,
-                        onSelect: onEnd,
-                      },
-                      {
-                        label: hostCopy.classMenu.reset,
-                        icon: <Glyph name="reset" className="size-4" />,
-                        onSelect: onReset,
-                      },
-                    ]
-                  : []),
-                {
-                  section: true,
-                  // Phones: no room in the header, so the theme cycles from the menu.
-                  label: commonCopy.theme.menu(commonCopy.theme.names[theme]),
-                  icon: <SunMoon className="size-4" aria-hidden="true" />,
-                  onSelect: () => setTheme(NEXT_THEME[theme]),
-                },
-                {
-                  // Also here: on phones the header has no room for the language pill.
-                  label: commonCopy.language.switchTo,
-                  icon: <Languages className="size-4" aria-hidden="true" />,
-                  onSelect: () => setLang(getLang() === 'ja' ? 'en' : 'ja'),
-                },
-                {
-                  section: true,
-                  label: hostCopy.misc.closeRoom,
-                  tone: 'danger',
-                  icon: <XCircle className="size-4" aria-hidden="true" />,
-                  onSelect: onCloseRoom,
-                },
-              ]}
-            />
+                        {
+                          label: hostCopy.copyInvite,
+                          icon: <Copy className="size-4" aria-hidden="true" />,
+                          onSelect: onCopyInvite,
+                        },
+                        {
+                          label: locked ? hostCopy.unlock : hostCopy.lock,
+                          icon: locked ? (
+                            <LockOpen className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Lock className="size-4" aria-hidden="true" />
+                          ),
+                          onSelect: () => {
+                            if (!offline) onToggleLock(!locked);
+                          },
+                        },
+                        {
+                          label: soundOn ? hostCopy.sound.deviceOn : hostCopy.sound.deviceOff,
+                          icon: (
+                            <Glyph name={soundOn ? 'soundOn' : 'soundOff'} className="size-4" />
+                          ),
+                          onSelect: onToggleSound,
+                        },
+                        {
+                          label: privacy ? hostCopy.privacyOn : hostCopy.privacyOff,
+                          icon: <Glyph name={privacy ? 'eyeOff' : 'eye'} className="size-4" />,
+                          onSelect: onTogglePrivacy,
+                        },
+                      ]
+                    : []),
+                  {
+                    section: toolsInMenu,
+                    label: hostCopy.classMenu.end,
+                    icon: <Glyph name="flag" className="size-4" />,
+                    onSelect: onEnd,
+                  },
+                  {
+                    label: hostCopy.classMenu.reset,
+                    icon: <Glyph name="reset" className="size-4" />,
+                    onSelect: onReset,
+                  },
+                  {
+                    section: true,
+                    label: closeLabel,
+                    tone: 'danger',
+                    icon: <XCircle className="size-4" aria-hidden="true" />,
+                    onSelect: onCloseRoom,
+                  },
+                ]}
+              />
+            ) : (
+              <>
+                <span className="mx-0.5 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={onCloseRoom}
+                  aria-label={closeLabel}
+                  title={closeLabel}
+                  className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-sm bg-danger-soft/75 px-2 text-xs font-extrabold whitespace-nowrap text-danger-ink ring-1 ring-danger/20 transition-colors ring-inset hover:bg-danger-soft hover:ring-danger/35 active:scale-[0.98] max-md:w-8 max-md:px-0 sm:h-9 sm:max-md:w-9 md:px-3 md:text-sm lg:h-10"
+                >
+                  <XCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden md:inline">{closeLabel}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -478,25 +467,29 @@ function DemoPill({ onEnd }: { onEnd: () => void }) {
 }
 
 function ConnectionDot({ state }: { state: ConnectionState }) {
-  const label =
-    state === 'open'
-      ? hostCopy.connection.open
-      : state === 'reconnecting'
-        ? hostCopy.connection.reconnecting
-        : hostCopy.connection.connecting;
+  const open = state === 'open';
+  const label = open
+    ? hostCopy.connection.open
+    : state === 'reconnecting'
+      ? hostCopy.connection.reconnecting
+      : hostCopy.connection.connecting;
   return (
     <span
       className="hidden items-center gap-1.5 text-xs font-bold text-muted md:inline-flex"
       role="status"
     >
-      <span className="relative flex size-2.5">
-        {state === 'open' ? (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-40 motion-reduce:hidden" />
-        ) : null}
+      <span className="relative grid size-2.5 place-items-center" aria-hidden="true">
+        {open ? (
+          // Reduced motion: no ripple at all, just the steady dot.
+          <span className="absolute inset-0 animate-conn-ripple rounded-full bg-ok will-change-transform motion-reduce:hidden" />
+        ) : (
+          // A faint fixed halo keeps the breathing dot findable at its smallest.
+          <span className="absolute -inset-0.5 rounded-full bg-help/20" />
+        )}
         <span
           className={cn(
-            'relative inline-flex size-2.5 rounded-full',
-            state === 'open' ? 'bg-ok' : 'bg-help',
+            'relative size-2.5 rounded-full',
+            open ? 'bg-ok' : 'animate-conn-breathe bg-help motion-reduce:animate-none',
           )}
         />
       </span>

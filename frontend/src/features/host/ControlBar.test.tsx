@@ -27,6 +27,8 @@ const view = (over: Partial<TeacherView> = {}): TeacherView => ({
   groupSize: null,
   avoidRepeat: false,
   recheckEnabled: false,
+  helpCallEnabled: true,
+  helperSquadEnabled: false,
   soundEnabled: true,
   timerSettings: { autoStart: false, seconds: 180 },
   timer: null,
