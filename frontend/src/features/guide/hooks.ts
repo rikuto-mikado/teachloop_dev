@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
 /**
@@ -29,6 +29,48 @@ export function usePrintMode(): boolean {
     };
   }, []);
   return printing;
+}
+
+/** Scrolled less than this from the top, the header always shows. */
+const REVEAL_TOP = 96;
+/** Ignore jitter: a direction counts once the page has moved this far. */
+const SCROLL_SLOP = 8;
+
+/**
+ * Phones and tablets read with the header tucked away: it slides up while scrolling down
+ * and comes back on the first scroll up (or at the top), so only the slim contents bar stays.
+ * `settle()` hides it through a programmatic jump, whichever way the page moves.
+ */
+export function useAutoHide(enabled: boolean): {
+  hidden: boolean;
+  settle: () => void;
+  reveal: () => void;
+} {
+  const [hidden, setHidden] = useState(false);
+  const holdUntil = useRef(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (performance.now() < holdUntil.current) {
+        last = y;
+        return;
+      }
+      if (y < REVEAL_TOP) setHidden(false);
+      else if (Math.abs(y - last) < SCROLL_SLOP) return;
+      else setHidden(y > last);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [enabled]);
+  const settle = useCallback(() => {
+    holdUntil.current = performance.now() + 1000;
+    setHidden(true);
+  }, []);
+  const reveal = useCallback(() => setHidden(false), []);
+  return { hidden: enabled && hidden, settle, reveal };
 }
 
 /** Which chapter is being read: the last one whose top has passed the upper third. */
