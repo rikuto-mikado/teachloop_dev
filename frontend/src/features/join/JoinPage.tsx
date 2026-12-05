@@ -1,8 +1,8 @@
 import { ArrowLeft, QrCode } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Logo } from '@/components/Logo';
+import { useNavigate, useSearchParams } from 'react-router';
+import { SiteHeader } from '@/components/SiteHeader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CodeInput } from '@/components/ui/CodeInput';
@@ -14,9 +14,6 @@ import { isRoomCode } from '@/lib/roomCode';
 import { storage } from '@/lib/storage';
 import { commonCopy } from '@/lib/commonCopy';
 import { joinCopy } from './copy';
-import { ThemeSwitch } from '@/components/ThemeSwitch';
-import { cn } from '@/lib/cn';
-import { STUDENT_WIDE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 
 const QrScanner = lazy(() =>
   import('../../components/QrScanner').then((m) => ({ default: m.QrScanner })),
@@ -59,7 +56,6 @@ export function JoinPage() {
   const errorId = useId();
   const codeInputId = useId();
   const checkSeq = useRef(0);
-  const wide = useMediaQuery(STUDENT_WIDE_QUERY);
 
   /** Apply a pre-flight outcome (stale outcomes from an older check are dropped). */
   const apply = useCallback(
@@ -107,21 +103,7 @@ export function JoinPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      {/* Phones: a light row over the card. md+: the full-bleed glass bar every in-room
-          screen has (HostHeader, StudentWideHeader). No language switch (#20): the home page
-          has it, and a QR join already follows the device's language. */}
-      <header className={cn(wide && 'glass-bar sticky top-0 z-20 border-b border-line/70')}>
-        <div className="safe-px mx-auto flex w-full max-w-md items-center justify-between pt-5 md:h-16 md:max-w-[1600px] md:pt-0 lg:px-8">
-          <Link
-            to="/"
-            className="rounded-md transition-transform active:scale-95"
-            aria-label={commonCopy.logoHome}
-          >
-            <Logo />
-          </Link>
-          <ThemeSwitch className="size-8 sm:size-9 lg:size-10" />
-        </div>
-      </header>
+      <SiteHeader />
       <main className="safe-px mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8 md:max-w-lg md:pb-[12vh] lg:max-w-xl">
         <Card variant="glass" className="overflow-hidden p-6 sm:p-8 md:p-10 lg:px-12 lg:py-12">
           <AnimatePresence mode="wait" initial={false}>
