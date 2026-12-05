@@ -21,6 +21,7 @@ export const studentCopyEn: StudentCopy = {
     renameCancel: 'Back',
   },
   topBar: {
+    question: 'Question',
     nameSuffix: '',
     waitingBadge: 'Waiting',
   },
@@ -56,6 +57,19 @@ export const studentCopyEn: StudentCopy = {
     done: 'We’re done!',
     doneMessage: 'Your teacher knows you’re done!',
     doneSub: 'Wait for the next question',
+    check: {
+      progress: (checked: number, total: number) => `${checked} of ${total} checked off`,
+      progressShort: (checked: number, total: number) => `${checked} of ${total}`,
+      waiting: 'You checked off!',
+      waitingSub: (left: number) =>
+        left === 1
+          ? 'Once 1 more taps it, your whole group is done!'
+          : `Once ${left} more tap it, your whole group is done!`,
+      undo: 'Undo my check-off',
+      partnerChecked: 'Checked off',
+      partnerPending: 'Not yet',
+      classProgress: (checked: number, total: number) => `Whole class: ${checked} of ${total} done`,
+    },
     findOpen: 'Find my group',
     findOpenSub: 'Show your mark full screen and find each other',
     partnerRole: {
@@ -78,6 +92,51 @@ export const studentCopyEn: StudentCopy = {
       ahead === 1 ? '1 group is ahead of you' : `${ahead} groups are ahead of you`,
     cancel: 'Cancel',
     cancelAria: 'Cancel the call to the teacher',
+  },
+  peer: {
+    button: 'Call a Peer Helper',
+    buttonSub: (n: number) =>
+      n === 0
+        ? 'No helpers free right now, but you can still ask'
+        : n === 1
+          ? '1 helper is free right now'
+          : `${n} helpers are free right now`,
+    searching: 'Asking a Peer Helper',
+    searchingSub: 'Waiting for an answer — just a moment',
+    waiting: 'No Peer Helpers are free right now',
+    waitingSub: 'We’ll ask the next helper who frees up',
+    waitingTeacher: 'Stuck? You can also call the teacher',
+    coming: (name: string) => `${name} is coming to help!`,
+    comingSub: 'Wave so they can find you',
+    cancel: 'Cancel',
+    cancelAria: 'Cancel the request for a Peer Helper',
+    thanks: 'Thanks',
+    thanksAria: 'Finish the help (thank you)',
+  },
+  squad: {
+    inviteTitle: 'Join the Helper Squad?',
+    inviteSub: 'Help a group that is still working it out',
+    join: 'Join Helper Squad',
+    missed: 'The last request timed out. Want to join again?',
+    standbyTitle: 'On Helper Squad standby',
+    standbySub: 'We’ll let you know here when a group needs you',
+    leave: 'Leave',
+    leaveAria: 'Leave the Helper Squad',
+    helpedSoFar: (n: number) =>
+      n === 1 ? 'You’ve helped 1 group so far' : `You’ve helped ${n} groups so far`,
+    offerEyebrow: 'A group needs your help!',
+    offerBody: 'This group is waiting for you',
+    accept: 'I’ll go!',
+    decline: 'Not now',
+    secondsLeft: (s: number) => `${s}s left`,
+    secondsAria: (s: number) => `${s} seconds left to answer`,
+    visitEyebrow: 'Helping',
+    visitTitle: (groupNo: number) => `Helping Group ${groupNo}`,
+    visitTip: 'Give hints rather than answers',
+    visitMembers: 'In this group',
+    finish: 'Done helping',
+    finishSub: 'Tap when you’re done. Then wait for the next request',
+    chatLabel: (groupNo: number) => `Group ${groupNo} · Helper`,
   },
   recheck: {
     title: 'How is it now, after teaching?',
@@ -132,6 +191,8 @@ export const studentCopyEn: StudentCopy = {
     sub: ['Great job today!', 'You worked hard.'],
     note: 'When your teacher starts a new class, you’ll go back to the waiting room automatically.',
     rename: 'Rejoin with a new name',
+    helped: (n: number) => (n === 1 ? 'Helped 1 group' : `Helped ${n} groups`),
+    helpedSub: (_n: number) => 'You helped your classmates today. Thank you!',
   },
   terminal: {
     closedTitle: 'This room has ended',

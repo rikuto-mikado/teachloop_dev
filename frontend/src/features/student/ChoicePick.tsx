@@ -30,7 +30,8 @@ export function ChoicePick({
   title: string;
   /** The current answer, outlined while re-choosing. */
   current: Choice | null;
-  sending: Choice | 'done' | 'rename' | 'call' | null;
+  /** What is being sent (any action dims the cards; a choice also shows its spinner). */
+  sending: string | null;
   disabled: boolean;
   onPick: (choice: Choice) => void;
   onCancel?: () => void;
@@ -38,14 +39,21 @@ export function ChoicePick({
   const c = studentCopy.choose;
   const busy = sending !== null;
   return (
-    <div className="flex flex-1 flex-col">
-      <h1 className="text-center text-2xl font-extrabold tracking-tight text-balance">{title}</h1>
-      <p className="mt-2 text-center text-[15px] leading-relaxed text-muted">
+    // Wide screens: three tall cards side by side, centred in the card (same buttons).
+    <div className="flex flex-1 flex-col md:justify-center">
+      <h1 className="text-center text-2xl font-extrabold tracking-tight text-balance md:text-3xl xl:text-4xl">
+        {title}
+      </h1>
+      <p className="mt-2 text-center text-[15px] leading-relaxed text-muted md:text-base">
         {c.sub[0]}
         <br />
         {c.sub[1]}
       </p>
-      <div className="mt-6 flex flex-col gap-3" role="group" aria-label={studentCopy.misc.choices}>
+      <div
+        className="mt-6 flex flex-col gap-3 md:mx-auto md:mt-8 md:grid md:w-full md:max-w-4xl md:grid-cols-3 md:gap-4 lg:gap-6 xl:mt-10 xl:max-w-5xl xl:gap-8"
+        role="group"
+        aria-label={studentCopy.misc.choices}
+      >
         {CHOICES.map((choice) => {
           const copy = choiceCopy[choice];
           const isSending = sending === choice;
@@ -59,19 +67,24 @@ export function ChoicePick({
               aria-pressed={isCurrent || undefined}
               className={cn(
                 'relative flex min-h-[5.5rem] w-full items-center gap-4 rounded-lg px-5 py-4 text-left ring-2 select-none ring-inset',
+                'md:min-h-64 md:flex-col md:justify-center md:gap-5 md:rounded-xl md:px-5 md:py-8 md:text-center xl:min-h-72',
                 'transition-[transform,box-shadow,opacity] duration-(--duration-fast) ease-(--ease-out-soft) active:scale-[0.97] active:shadow-press',
+                // A mouse gets a gentle lift; touch keeps the press-in only.
+                'md:[@media(hover:hover)]:enabled:hover:-translate-y-1 md:[@media(hover:hover)]:enabled:hover:shadow-pop',
                 'shadow-soft focus-visible:outline-none disabled:cursor-not-allowed',
                 THEME[choice],
                 isCurrent && SELECTED[choice],
                 busy && !isSending && 'opacity-50',
               )}
             >
-              <MoodFace mood={choice} className="size-14 drop-shadow-sm" />
-              <span className="flex flex-col">
-                <span className="text-xl font-extrabold">{copy.label}</span>
-                <span className="mt-0.5 text-sm font-bold opacity-80">{copy.sub}</span>
+              <MoodFace mood={choice} className="size-14 drop-shadow-sm md:size-24 lg:size-28" />
+              <span className="flex flex-col md:items-center">
+                <span className="text-xl font-extrabold md:text-2xl">{copy.label}</span>
+                <span className="mt-0.5 text-sm font-bold text-balance opacity-80 md:mt-1.5 md:text-[15px]">
+                  {copy.sub}
+                </span>
               </span>
-              <span className="ml-auto grid size-7 place-items-center">
+              <span className="ml-auto grid size-7 place-items-center md:absolute md:top-3.5 md:right-3.5 md:ml-0">
                 {isSending ? (
                   <Spinner className="text-xl" label={commonCopy.sending} />
                 ) : isCurrent ? (
@@ -83,7 +96,13 @@ export function ChoicePick({
         })}
       </div>
       {onCancel ? (
-        <Button variant="ghost" block className="mt-4" onClick={onCancel} disabled={busy}>
+        <Button
+          variant="ghost"
+          block
+          className="mt-4 md:mx-auto md:mt-6 md:w-auto md:min-w-72"
+          onClick={onCancel}
+          disabled={busy}
+        >
           {c.cancelRechoose}
         </Button>
       ) : null}

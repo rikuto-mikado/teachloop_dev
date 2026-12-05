@@ -13,9 +13,10 @@ import { api, ApiError } from '@/lib/api';
 import { isRoomCode } from '@/lib/roomCode';
 import { storage } from '@/lib/storage';
 import { commonCopy } from '@/lib/commonCopy';
-import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { joinCopy } from './copy';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
+import { cn } from '@/lib/cn';
+import { STUDENT_WIDE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 
 const QrScanner = lazy(() =>
   import('../../components/QrScanner').then((m) => ({ default: m.QrScanner })),
@@ -58,6 +59,7 @@ export function JoinPage() {
   const errorId = useId();
   const codeInputId = useId();
   const checkSeq = useRef(0);
+  const wide = useMediaQuery(STUDENT_WIDE_QUERY);
 
   /** Apply a pre-flight outcome (stale outcomes from an older check are dropped). */
   const apply = useCallback(
@@ -105,21 +107,23 @@ export function JoinPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="safe-px mx-auto flex w-full max-w-md items-center justify-between pt-5">
-        <Link
-          to="/"
-          className="rounded-md transition-transform active:scale-95"
-          aria-label={commonCopy.logoHome}
-        >
-          <Logo />
-        </Link>
-        <span className="flex items-center gap-2">
-          <ThemeSwitch />
-          <LanguageSwitch />
-        </span>
+      {/* Phones: a light row over the card. md+: the full-bleed glass bar every in-room
+          screen has (HostHeader, StudentWideHeader). No language switch (#20): the home page
+          has it, and a QR join already follows the device's language. */}
+      <header className={cn(wide && 'glass-bar sticky top-0 z-20 border-b border-line/70')}>
+        <div className="safe-px mx-auto flex w-full max-w-md items-center justify-between pt-5 md:h-16 md:max-w-[1600px] md:pt-0 lg:px-8">
+          <Link
+            to="/"
+            className="rounded-md transition-transform active:scale-95"
+            aria-label={commonCopy.logoHome}
+          >
+            <Logo />
+          </Link>
+          <ThemeSwitch className="size-8 sm:size-9 lg:size-10" />
+        </div>
       </header>
-      <main className="safe-px mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-        <Card variant="glass" className="overflow-hidden p-6 sm:p-8">
+      <main className="safe-px mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8 md:max-w-lg md:pb-[12vh] lg:max-w-xl">
+        <Card variant="glass" className="overflow-hidden p-6 sm:p-8 md:p-10 lg:px-12 lg:py-12">
           <AnimatePresence mode="wait" initial={false}>
             {phase === 'name' ? (
               <m.div
@@ -151,9 +155,11 @@ export function JoinPage() {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-col items-center text-center"
               >
-                <h1 className="text-2xl font-extrabold tracking-tight">{joinCopy.title}</h1>
-                <p className="mt-2 text-[15px] text-muted">{joinCopy.sub}</p>
-                <div className="mt-7 w-full">
+                <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
+                  {joinCopy.title}
+                </h1>
+                <p className="mt-2 text-[15px] text-muted md:mt-3 md:text-base">{joinCopy.sub}</p>
+                <div className="mt-7 w-full md:mt-9">
                   <CodeInput
                     value={code}
                     onChange={(v) => {

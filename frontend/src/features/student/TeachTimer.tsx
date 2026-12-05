@@ -7,7 +7,15 @@ import type { TimerView } from '@/types/protocol';
 import { studentCopy } from './copy';
 
 /** The teaching countdown on a student's phone (same second as the teacher's screen). */
-export function TeachTimer({ timer, clockOffset }: { timer: TimerView; clockOffset: number }) {
+export function TeachTimer({
+  timer,
+  clockOffset,
+  className,
+}: {
+  timer: TimerView;
+  clockOffset: number;
+  className?: string;
+}) {
   const c = studentCopy.timer;
   const countdown = useCountdown(timer, clockOffset);
   const expired = countdown?.expired ?? false;
@@ -39,6 +47,7 @@ export function TeachTimer({ timer, clockOffset }: { timer: TimerView; clockOffs
       aria-label={c.aria(clock)}
       className={cn(
         'mt-4 overflow-hidden rounded-lg ring-2 ring-inset',
+        className,
         expired
           ? 'bg-help-soft ring-help'
           : warn

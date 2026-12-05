@@ -55,6 +55,22 @@ export function matchHeadline(info: MatchInfo): string {
   return c.headlineShare;
 }
 
+/**
+ * Where this student is in 教え合い完了 (unanimous check-off, SPEC.md §5.1):
+ * - `open`: not checked off yet (the 教え合い完了 button);
+ * - `waiting`: checked off, waiting for partners (can still undo);
+ * - `finished`: teaching is over for me → もう一回チェック opens.
+ *
+ * Mirrors the server's `Room.recheck_open`: checked off AND (group done OR class-wide group,
+ * where each check-off is individual and final).
+ */
+export type CheckStage = 'open' | 'waiting' | 'finished';
+
+export function checkStage(info: MatchInfo): CheckStage {
+  if (!info.myChecked) return 'open';
+  return info.done || info.groupType === 'all_help' ? 'finished' : 'waiting';
+}
+
 /** Partner role label derived from partner role × my role (prototype renderMatchView). */
 export function partnerRoleLabel(partnerRole: Role, myRole: Role): string {
   const c = studentCopy.match.partnerRole;

@@ -10,6 +10,7 @@ const msg = (id: number, over: Partial<ChatMessageView> = {}): ChatMessageView =
   text: `m${id}`,
   at: 1_000 + id,
   fromTeacher: false,
+  fromHelper: false,
   mine: false,
   deleted: false,
   ...over,

@@ -22,6 +22,7 @@ const studentCopyJa = {
     renameCancel: 'もどる',
   },
   topBar: {
+    question: 'いまの問題',
     nameSuffix: ' さん',
     waitingBadge: '待機中',
   },
@@ -57,6 +58,18 @@ const studentCopyJa = {
     done: '教え合い完了！',
     doneMessage: '完了を先生に伝えたよ！',
     doneSub: '次の問題まで待ってね',
+    // New (not in the prototype): 教え合い完了 needs everyone in the group (SPEC.md §5.6).
+    check: {
+      progress: (checked: number, total: number) => `完了チェック ${checked} / ${total}人`,
+      progressShort: (checked: number, total: number) => `${checked} / ${total}人`,
+      waiting: 'チェックしたよ！',
+      waitingSub: (left: number) => `あと${left}人がおしたら、グループみんなで完了！`,
+      undo: 'チェックを取り消す',
+      partnerChecked: 'チェック済み',
+      partnerPending: 'まだ',
+      classProgress: (checked: number, total: number) =>
+        `クラスのみんな：${checked} / ${total}人が完了`,
+    },
     findOpen: '相手をさがす',
     findOpenSub: '目印を画面いっぱいに出して見せ合おう',
     partnerRole: {
@@ -79,6 +92,48 @@ const studentCopyJa = {
     waiting: (ahead: number) => `前に${ahead}グループ待っているよ`,
     cancel: '取り消す',
     cancelAria: '先生をよぶのを取り消す',
+  },
+  // New: おたすけ隊をよぶ — a group still working asks a classmate who has finished.
+  peer: {
+    button: 'おたすけ隊をよぶ',
+    buttonSub: (n: number) =>
+      n > 0 ? `いま待機中のおたすけ隊：${n}人` : 'いま待機中の人はいないけど、よんでおけるよ',
+    searching: 'おたすけ隊に声をかけています',
+    searchingSub: '返事を待っているよ。少しだけ待ってね',
+    waiting: 'いま手があいているおたすけ隊がいません',
+    waitingSub: '手があいた人がいたら、すぐに声をかけるね',
+    waitingTeacher: 'こまったら「先生をよぶ」もできるよ',
+    coming: (name: string) => `${name}さんが来てくれるよ！`,
+    comingSub: '手をふって、場所を知らせよう',
+    cancel: '取り消す',
+    cancelAria: 'おたすけ隊をよぶのを取り消す',
+    thanks: 'ありがとう',
+    thanksAria: 'おたすけを終わりにする（ありがとう）',
+  },
+  // New: おたすけ隊 — a student whose group is done helps another group (and loops).
+  squad: {
+    inviteTitle: 'おたすけ隊になる？',
+    inviteSub: 'まだ考え中のグループに、教えに行けるよ',
+    join: 'おたすけ隊になる',
+    missed: 'さっきの声かけは時間切れになったよ。もう一度なる？',
+    standbyTitle: 'おたすけ隊で待機中',
+    standbySub: '声がかかったら、ここで知らせるね',
+    leave: 'やめる',
+    leaveAria: 'おたすけ隊をやめる',
+    helpedSoFar: (n: number) => `これまで ${n}回 おたすけしたよ`,
+    offerEyebrow: 'おたすけの声がかかったよ！',
+    offerBody: 'このグループが、きみの助けを待っているよ',
+    accept: '行く！',
+    decline: '今はむり',
+    secondsLeft: (s: number) => `のこり ${s}秒`,
+    secondsAria: (s: number) => `返事の時間はのこり${s}秒`,
+    visitEyebrow: 'おたすけ中',
+    visitTitle: (groupNo: number) => `グループ ${groupNo} をおたすけ中`,
+    visitTip: '答えを言うより、ヒントを出してあげよう',
+    visitMembers: 'グループの人',
+    finish: 'おたすけ完了',
+    finishSub: '終わったらおしてね。次の声かけを待つよ',
+    chatLabel: (groupNo: number) => `グループ${groupNo}・おたすけ`,
   },
   // New: もう一回チェック (after the group finished teaching).
   recheck: {
@@ -131,6 +186,11 @@ const studentCopyJa = {
     sub: ['おつかれさまでした！', 'よくがんばったね。'],
     note: '先生が新しい授業を始めると、自動で待機室にもどります。',
     rename: '名前を変えて入り直す',
+    helped: (n: number) => `おたすけ ${n}回`,
+    helpedSub: (n: number) =>
+      n === 1
+        ? '友だちのグループを助けたね。ありがとう！'
+        : `${n}つのグループを助けたね。ありがとう！`,
   },
   terminal: {
     closedTitle: 'この部屋は終了しました',

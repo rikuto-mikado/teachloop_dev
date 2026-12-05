@@ -1,6 +1,7 @@
 import { ChevronRight, MessageCircle } from 'lucide-react';
 import { Glyph } from '@/components/icons/Glyph';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useKeptMessages } from './useKeptMessages';
 import { ChatComposer } from '@/components/chat/ChatComposer';
 import { ChatThread } from '@/components/chat/ChatThread';
 import { chatCopy } from '@/components/chat/chat-copy';
@@ -9,28 +10,71 @@ import { cn } from '@/lib/cn';
 import type { ChatMessageView } from '@/types/protocol';
 import { commonCopy } from '@/lib/commonCopy';
 
-/**
- * Entry point + sheet for the group chat. `messages` is null when the teacher turned chat
- * off; an open sheet then stays (read-only) so nobody loses context mid-sentence.
- */
-export function GroupChat({
-  messages,
-  groupLabel,
-  disabled,
-  onSend,
-}: {
+type GroupChatProps = {
+  /** null when the teacher turned chat off. */
   messages: ChatMessageView[] | null;
   groupLabel: string;
   disabled: boolean;
   onSend: (text: string) => Promise<boolean>;
+};
+
+function ChatTitle({ groupLabel }: { groupLabel: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <Glyph name="chat" className="size-6 shrink-0 text-brand" />
+      {`${chatCopy.title}${commonCopy.paren(groupLabel)}`}
+    </span>
+  );
+}
+
+/** Thread + composer (or the read-only notice once the teacher turned chat off). */
+function ChatBody({
+  list,
+  live,
+  disabled,
+  onSend,
+}: {
+  list: ChatMessageView[];
+  live: boolean;
+  disabled: boolean;
+  onSend: (text: string) => Promise<boolean>;
 }) {
+  return (
+    <>
+      <ChatThread
+        messages={list}
+        empty={
+          <span>
+            {chatCopy.empty}
+            <br />
+            {chatCopy.emptyStudentHint}
+          </span>
+        }
+      />
+      {live ? (
+        <ChatComposer onSend={onSend} disabled={disabled} quickPhrases={chatCopy.quickPhrases} />
+      ) : (
+        <p
+          className="shrink-0 border-t border-line bg-surface-2 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-sm font-bold text-muted sm:pb-4"
+          role="status"
+        >
+          {chatCopy.turnedOff}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Phones and tablets: entry button + sheet for the group chat. When the teacher turns chat
+ * off the entry disappears, but an open sheet stays (read-only).
+ */
+export function GroupChat({ messages, groupLabel, disabled, onSend }: GroupChatProps) {
   const [open, setOpen] = useState(false);
-  const [lastKnown, setLastKnown] = useState<ChatMessageView[]>(messages ?? []);
+  const list = useKeptMessages(messages);
   // Server timestamps: unread survives rematches, where message ids restart.
   const [seenAt, setSeenAt] = useState(0);
-  if (messages && messages !== lastKnown) setLastKnown(messages);
 
-  const list = messages ?? lastKnown;
   const newest = list.reduce((max, m) => Math.max(max, m.at), 0);
   if (open && newest > seenAt) setSeenAt(newest);
   const unread = open ? 0 : list.filter((m) => !m.mine && !m.deleted && m.at > seenAt).length;
@@ -71,38 +115,59 @@ export function GroupChat({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={
-          <span className="flex items-center gap-2">
-            <Glyph name="chat" className="size-6 text-brand" />
-            {`${chatCopy.title}${commonCopy.paren(groupLabel)}`}
-          </span>
-        }
+        title={<ChatTitle groupLabel={groupLabel} />}
         description={chatCopy.notice}
         size="md"
-        className="h-[min(88dvh,760px)]"
+        mobileFullScreen
+        className="sm:h-[min(88dvh,760px)]"
         bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
       >
-        <ChatThread
-          messages={list}
-          empty={
-            <span>
-              {chatCopy.empty}
-              <br />
-              {chatCopy.emptyStudentHint}
-            </span>
-          }
-        />
-        {messages ? (
-          <ChatComposer onSend={onSend} disabled={disabled} quickPhrases={chatCopy.quickPhrases} />
-        ) : (
-          <p
-            className="border-t border-line bg-surface-2 px-4 py-4 text-center text-sm font-bold text-muted"
-            role="status"
-          >
-            {chatCopy.turnedOff}
-          </p>
-        )}
+        <ChatBody list={list} live={messages !== null} disabled={disabled} onSend={onSend} />
       </Modal>
     </>
+  );
+}
+
+/**
+ * Wide screens: the chat sits next to the group card, always open, and scrolls on its own.
+ * Solid (closely read content, CLAUDE.md §8.1). It fills the height MatchResult's
+ * viewport-locked row gives it (`h-full min-h-0`), so only its thread scrolls. The parent
+ * decides when to show it and keeps the message history (`useKeptMessages`), so a layout
+ * switch (window resize) never loses a read-only thread.
+ */
+export function GroupChatPanel({
+  list,
+  live,
+  groupLabel,
+  disabled,
+  onSend,
+  className,
+}: Omit<GroupChatProps, 'messages'> & {
+  /** Current messages, or the last ones seen once the teacher turned chat off. */
+  list: ChatMessageView[];
+  live: boolean;
+  className?: string;
+}) {
+  const titleId = useId();
+  const noticeId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      aria-describedby={noticeId}
+      className={cn(
+        'flex flex-col overflow-hidden rounded-xl bg-surface shadow-card ring-1 ring-line/70',
+        className,
+      )}
+    >
+      <header className="shrink-0 border-b border-line px-5 pt-4 pb-3">
+        <h2 id={titleId} className="text-lg font-extrabold tracking-tight text-ink">
+          <ChatTitle groupLabel={groupLabel} />
+        </h2>
+        <p id={noticeId} className="mt-1 text-[13px] leading-relaxed text-muted">
+          {chatCopy.notice}
+        </p>
+      </header>
+      <ChatBody list={list} live={live} disabled={disabled} onSend={onSend} />
+    </section>
   );
 }

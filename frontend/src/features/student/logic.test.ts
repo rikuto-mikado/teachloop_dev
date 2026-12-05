@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchInfo, StudentView } from '@/types/protocol';
 import {
+  checkStage,
   cleanNameInput,
   matchHeadline,
   matchTheme,
@@ -20,6 +21,8 @@ const base: StudentView = {
   chatEnabled: false,
   soundEnabled: true,
   recheckEnabled: false,
+  helpCallEnabled: true,
+  helperSquadEnabled: false,
   isRegistered: true,
   myName: 'はな',
   totalJoined: 3,
@@ -30,6 +33,8 @@ const base: StudentView = {
   matchInfo: null,
   timer: null,
   record: null,
+  squad: null,
+  helpedCount: 0,
 };
 
 const info = (over: Partial<MatchInfo>): MatchInfo => ({
@@ -37,10 +42,15 @@ const info = (over: Partial<MatchInfo>): MatchInfo => ({
   groupType: 'teach_pair',
   myRole: 'teach',
   done: false,
+  myChecked: false,
+  checkedCount: 0,
+  memberCount: 2,
   partners: [],
   chat: null,
   helpCalledAt: null,
   helpOrder: null,
+  peerHelp: null,
+  squadStandby: 0,
   ...over,
 });
 
@@ -82,6 +92,24 @@ describe('match copy', () => {
     expect(partnerRoleLabel('learn', 'teach')).toBe('教えてあげる人');
     expect(partnerRoleLabel('learn', 'learn')).toBe('いっしょに教わる人');
     expect(partnerRoleLabel('share', 'share')).toBe('いっしょに確認する人');
+  });
+});
+
+describe('checkStage (教え合い完了 is unanimous)', () => {
+  it('waits for partners after my check-off, finishes once the group is done', () => {
+    expect(checkStage(info({}))).toBe('open');
+    expect(checkStage(info({ myChecked: true, checkedCount: 1 }))).toBe('waiting');
+    expect(checkStage(info({ myChecked: true, checkedCount: 2, done: true }))).toBe('finished');
+  });
+
+  it('lets each member of the class-wide group finish on their own', () => {
+    const classWide = info({ groupType: 'all_help', myRole: 'learn', memberCount: 8 });
+    expect(checkStage(classWide)).toBe('open');
+    expect(checkStage({ ...classWide, myChecked: true, checkedCount: 1 })).toBe('finished');
+  });
+
+  it('asks a student who rejoined a finished group to check off (server gate)', () => {
+    expect(checkStage(info({ done: true }))).toBe('open');
   });
 });
 
