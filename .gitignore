@@ -15,12 +15,32 @@ Thumbs.db
 # Logs, caches, coverage
 *.log
 __pycache__/
+*.py[cod]
 .coverage
+.coverage.*
 htmlcov/
+.eslintcache
+*.tsbuildinfo
+.vite/
 
-# Claude / Claude Code (local only — never committed)
+# Browser-test artifacts (Playwright screenshots, traces, reports)
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Local virtualenvs, wherever they are created
+.venv/
+venv/
+
+# Leftover merge / patch files
+*.orig
+*.rej
+
+# Local working docs & Claude Code (local only — never committed)
 CLAUDE.md
 CLAUDE.local.md
+SPEC.md
 .claude/
 .claude-*
 .mcp.json
