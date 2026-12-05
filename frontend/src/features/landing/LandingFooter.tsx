@@ -104,7 +104,7 @@ export function LandingFooter() {
   const [guideOpen, setGuideOpen] = useState(false);
   return (
     <footer className="glass-bar mt-auto border-t border-line/80">
-      <div className="safe-px mx-auto flex w-full max-w-5xl flex-col gap-6 pt-8 pb-6 sm:flex-row sm:items-start sm:justify-between">
+      <div className="safe-px mx-auto flex w-full max-w-6xl flex-col gap-6 pt-8 pb-6 sm:flex-row sm:items-start sm:justify-between 2xl:max-w-7xl">
         <div className="max-w-md">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function LandingFooter() {
           />
         </a>
       </div>
-      <div className="safe-px safe-pb mx-auto flex w-full max-w-5xl flex-col gap-x-6 gap-y-1 border-t border-line/60 pt-3 text-xs text-faint sm:flex-row sm:items-center sm:justify-between">
+      <div className="safe-px safe-pb mx-auto flex w-full max-w-6xl flex-col gap-x-6 gap-y-1 border-t border-line/60 pt-3 text-xs text-faint sm:flex-row sm:items-center sm:justify-between 2xl:max-w-7xl">
         <small className="tnum py-1 text-xs">
           © {year} TeachLoop
           <span className="mx-1.5 text-line-strong" aria-hidden="true">
