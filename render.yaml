@@ -54,6 +54,10 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(self), microphone=(), geolocation=()
+      # The unlisted visual guide (page, screenshots and PDFs): keep it out of search engines.
+      - path: /guide/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
     envVars:
       - key: VITE_API_BASE_URL
         value: https://teachloop-backend.onrender.com
