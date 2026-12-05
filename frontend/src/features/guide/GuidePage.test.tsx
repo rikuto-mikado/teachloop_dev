@@ -1,4 +1,5 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '@/lib/i18n';
@@ -155,5 +156,61 @@ describe('GuidePage', () => {
       'href',
       DEV_GUIDE_PATH,
     );
+  });
+});
+
+describe('GuidePage on phones and tablets', () => {
+  it('opens a screenshot full screen, with its numbered callouts and zoom controls', async () => {
+    renderGuide();
+    const first = guideCopy.chapters
+      .flatMap((ch) => ch.blocks)
+      .find((b) => b.kind === 'figure' && (b.figure.pins?.length ?? 0) > 0);
+    if (first?.kind !== 'figure') throw new Error('no figure with callouts');
+    await userEvent.click(screen.getByRole('button', { name: '図1を拡大して見る' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: /図1/ })).toBeInTheDocument();
+    const legend = within(dialog).getByRole('list', {
+      name: guideCopy.pinsAria(first.figure.pins?.length ?? 0),
+    });
+    expect(within(legend).getAllByRole('listitem')).toHaveLength(first.figure.pins?.length ?? 0);
+    expect(within(dialog).getByRole('button', { name: '拡大' })).toBeEnabled();
+    // Already fitted: nothing to zoom out of.
+    expect(within(dialog).getByRole('button', { name: '縮小' })).toBeDisabled();
+    expect(
+      within(dialog).getByRole('group', { name: guideCopy.viewer.paneAria }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the contents as a sheet and moves the reader (and the focus) to a chapter', async () => {
+    renderGuide();
+    await userEvent.click(screen.getByRole('button', { name: /目次/, expanded: false }));
+    const sheet = screen.getByRole('dialog', { name: '目次' });
+    const nav = within(sheet).getByRole('navigation', { name: 'ガイドの目次' });
+    const links = within(nav).getAllByRole('link');
+    expect(links).toHaveLength(guideCopy.chapters.length);
+    // Each entry names the chapter both ways: its short label and its full title.
+    const target = guideCopy.chapters[4];
+    if (!target) throw new Error('no chapter 5');
+    expect(links[4]).toHaveTextContent(target.kicker);
+    expect(links[4]).toHaveTextContent(target.title);
+    await userEvent.click(links[4] as HTMLElement);
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById(target.id)));
+    expect(window.location.hash).toBe(`#${target.id}`);
+  });
+
+  it('tucks the header away while scrolling down and brings it back on the way up', () => {
+    renderGuide();
+    const header = screen.getAllByRole('banner')[0];
+    const chrome = header?.parentElement;
+    if (!chrome) throw new Error('no sticky chrome');
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+      fireEvent.scroll(window);
+    };
+    scrollTo(600);
+    expect(chrome).toHaveClass('-translate-y-14');
+    scrollTo(500);
+    expect(chrome).not.toHaveClass('-translate-y-14');
+    scrollTo(0);
   });
 });

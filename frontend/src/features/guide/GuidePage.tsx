@@ -3,25 +3,28 @@ import { useEffect, type CSSProperties } from 'react';
 import { Glyph } from '@/components/icons/Glyph';
 import { Logo } from '@/components/Logo';
 import { useLang } from '@/lib/i18n';
-import { guideCopy, type GuideBlock, type GuideChapter } from './copy';
 import {
+  guideCopy,
+  type GuideBlock,
+  type GuideChapter,
+  type GuideFigure as GuideFigureData,
+} from './copy';
+import {
+  ARTICLE_PX,
   CardsBlock,
   ChapterSection,
-  EditorialFooter,
-  EditorialHeader,
+  EditorialShell,
   FaqBlock,
   GuideSwitchLink,
   HeroWash,
-  JumpBar,
-  PageStyle,
   Paragraph,
   PdfLink,
   PrintToc,
   StepsBlock,
   TipBlock,
-  TocSidebar,
 } from './editorial';
 import { GuideFigure, ShotFrame } from './GuideFigure';
+import { cn } from '@/lib/cn';
 import { DEV_GUIDE_PATH, PDF_FILE, pdfUrl } from './guideConfig';
 import { useActiveSection, usePrintMode, useScrollToTopOnEnter } from './hooks';
 import { figureNumbers } from './logic';
@@ -46,54 +49,41 @@ export function GuidePage() {
   const toc = { toc: c.toc, aria: c.tocAria };
 
   return (
-    <div className="min-h-dvh print:min-h-0">
-      <PageStyle footer={c.footer} />
-      <EditorialHeader
-        suffix={c.brandSuffix}
-        actions={
-          <>
-            <GuideSwitchLink
-              to={DEV_GUIDE_PATH}
-              label={c.forDevelopers}
-              icon={<CodeXml className="size-4" aria-hidden="true" />}
-            />
-            <GuidePdfLink compact />
-          </>
-        }
-      />
-
-      <JumpBar chapters={c.chapters} active={active} labels={toc} />
-
-      <div className="safe-px mx-auto grid max-w-7xl gap-8 py-5 sm:py-8 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:py-10 xl:gap-12 print:block print:p-0">
-        <TocSidebar
-          chapters={c.chapters}
-          active={active}
-          labels={toc}
-          footer={
-            <>
-              <GuidePdfLink />
-              <p className="mt-1.5 text-center text-xs text-muted">{c.pdfHint}</p>
-            </>
-          }
+    <EditorialShell
+      footer={c.footer}
+      suffix={c.brandSuffix}
+      actions={
+        <>
+          <GuideSwitchLink
+            to={DEV_GUIDE_PATH}
+            label={c.forDevelopers}
+            icon={<CodeXml className="size-4" aria-hidden="true" />}
+          />
+          <GuidePdfLink compact />
+        </>
+      }
+      chapters={c.chapters}
+      active={active}
+      labels={toc}
+      sidebarFooter={
+        <>
+          <GuidePdfLink />
+          <p className="mt-1.5 text-center text-xs text-muted">{c.pdfHint}</p>
+        </>
+      }
+      backToTop={c.backToTop}
+    >
+      <Hero />
+      {c.chapters.map((chapter, i) => (
+        <Chapter
+          key={chapter.id}
+          chapter={chapter}
+          index={i}
+          firstFigure={numbers[i] ?? []}
+          printing={printing}
         />
-
-        <main id="top" className="min-w-0 scroll-mt-24">
-          <article className="overflow-hidden rounded-xl bg-surface shadow-card ring-1 ring-line print:overflow-visible print:rounded-none print:shadow-none print:ring-0">
-            <Hero />
-            {c.chapters.map((chapter, i) => (
-              <Chapter
-                key={chapter.id}
-                chapter={chapter}
-                index={i}
-                firstFigure={numbers[i] ?? []}
-                printing={printing}
-              />
-            ))}
-          </article>
-          <EditorialFooter suffix={c.brandSuffix} backToTop={c.backToTop} />
-        </main>
-      </div>
-    </div>
+      ))}
+    </EditorialShell>
   );
 }
 
@@ -114,7 +104,12 @@ function GuidePdfLink({ compact = false }: { compact?: boolean }) {
 function Hero() {
   const c = guideCopy;
   return (
-    <header className="relative overflow-hidden px-5 pt-9 pb-8 sm:px-10 sm:pt-12 lg:px-14 lg:pt-14 lg:pb-12 print:break-after-page print:px-0 print:pt-2">
+    <header
+      className={cn(
+        'relative overflow-hidden pt-8 pb-9 sm:pt-12 sm:pb-8 lg:pt-14 lg:pb-12 print:break-after-page print:pt-2',
+        ARTICLE_PX,
+      )}
+    >
       <HeroWash />
       <div className="relative">
         <p className="hidden print:mb-8 print:block">
@@ -124,17 +119,18 @@ function Hero() {
           <Glyph name="notebook" className="size-4" />
           {c.eyebrow}
         </p>
-        <h1 className="mt-4 text-[1.75rem] leading-[1.25] font-extrabold tracking-tight text-ink sm:text-4xl lg:text-[2.75rem] print:text-[2.1rem]">
+        <h1 className="mt-4 text-[1.75rem] leading-[1.3] font-extrabold tracking-tight [word-break:auto-phrase] text-ink sm:text-4xl sm:leading-[1.25] lg:text-[2.75rem] print:text-[2.1rem]">
           <span className="block">{c.title.top}</span>
           <span className="block bg-linear-to-r from-brand to-ok bg-clip-text text-transparent">
             {c.title.bottom}
           </span>
         </h1>
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-2 sm:text-base lg:text-lg print:text-sm">
+        <p className="mt-4 max-w-2xl text-[15px] leading-[1.8] text-ink-2 sm:text-base sm:leading-relaxed lg:text-lg print:text-sm">
           {c.lead}
         </p>
-        <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-          <span className="w-52">
+        <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:mt-5 print:hidden">
+          {/* Phones: a full-width button within thumb reach; wider screens: a compact one. */}
+          <span className="w-full sm:w-52">
             <GuidePdfLink />
           </span>
           <span className="text-xs text-muted">
@@ -191,7 +187,6 @@ function Block({
   firstFigure: number;
   eager: boolean;
 }) {
-  const lang = useLang();
   const c = guideCopy;
   switch (block.kind) {
     case 'p':
@@ -199,25 +194,7 @@ function Block({
     case 'figure':
       return <GuideFigure figure={block.figure} number={firstFigure} eager={eager} />;
     case 'row':
-      return (
-        // Phones: a swipeable strip. Wider: side by side, sized so the pictures share a
-        // height (each takes width in proportion to its aspect ratio).
-        <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:snap-none sm:items-start sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 print:gap-5">
-          {block.figures.map((figure, i) => {
-            const style = { '--ratio': rowShare(SHOTS[lang][figure.shot]) } as CSSProperties;
-            return (
-              <GuideFigure
-                key={figure.shot}
-                figure={figure}
-                number={firstFigure + i}
-                eager={eager}
-                className="w-[76%] max-w-80 shrink-0 snap-center sm:w-auto sm:max-w-none sm:min-w-0 sm:[flex:var(--ratio)_1_0%]"
-                style={style}
-              />
-            );
-          })}
-        </div>
-      );
+      return <FigureRow figures={block.figures} firstFigure={firstFigure} eager={eager} />;
     case 'steps':
       return <StepsBlock items={block.items} />;
     case 'cards':
@@ -242,6 +219,57 @@ function Block({
     case 'faq':
       return <FaqBlock items={block.items} />;
   }
+}
+
+/**
+ * Figures side by side. Wider screens: one row, sized so the pictures share a height (each
+ * takes width in proportion to its aspect ratio). Phones: two phone screens fit as a pair
+ * (each about the size of a thumb-scrolled feed card); a mix of shapes becomes a swipeable
+ * strip, each sized by its kind so a phone screen never towers over the text.
+ */
+function FigureRow({
+  figures,
+  firstFigure,
+  eager,
+}: {
+  figures: readonly GuideFigureData[];
+  firstFigure: number;
+  eager: boolean;
+}) {
+  const lang = useLang();
+  const metas = figures.map((f) => SHOTS[lang][f.shot]);
+  const pair = figures.length === 2 && metas.every((m) => m.kind === 'phone');
+  return (
+    <div
+      className={cn(
+        'flex sm:mx-0 sm:items-start sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 print:gap-5',
+        pair
+          ? 'gap-3'
+          : '-mx-5 snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto overscroll-x-contain px-5 pb-2 sm:snap-none',
+      )}
+    >
+      {figures.map((figure, i) => {
+        const meta = metas[i];
+        if (!meta) return null;
+        const style = { '--ratio': rowShare(meta) } as CSSProperties;
+        return (
+          <GuideFigure
+            key={figure.shot}
+            figure={figure}
+            number={firstFigure + i}
+            eager={eager}
+            className={cn(
+              'sm:w-auto sm:max-w-none sm:min-w-0 sm:[flex:var(--ratio)_1_0%] sm:shrink',
+              pair
+                ? 'min-w-0 flex-1'
+                : cn('shrink-0 snap-start', meta.kind === 'phone' ? 'w-[52%] max-w-56' : 'w-[84%]'),
+            )}
+            style={style}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 /**
